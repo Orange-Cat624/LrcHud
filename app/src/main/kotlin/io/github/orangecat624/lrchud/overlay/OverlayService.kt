@@ -116,7 +116,7 @@ class OverlayService : Service() {
         }
         applyAppearance()
 
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onDestroy() {

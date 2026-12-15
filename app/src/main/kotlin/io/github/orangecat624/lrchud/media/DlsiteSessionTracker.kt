@@ -38,7 +38,8 @@ class DlsiteSessionTracker(
     private val listenerComponent = ComponentName(appContext, LrcNotificationListener::class.java)
     private var mediaSessionManager: MediaSessionManager? = null
     private var currentController: MediaController? = null
-    private var started = false
+    private var wanted = false
+    private var activeSessionsListenerRegistered = false
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -56,37 +57,14 @@ class DlsiteSessionTracker(
 
     private val activeSessionsListener =
         MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-            attachBestController(controllers.orEmpty())
+            if (wanted) {
+                attachBestController(controllers.orEmpty())
+            }
         }
 
     fun start() {
-        if (started) return
-        if (!hasNotificationAccess(appContext)) {
-            onSnapshot(null)
-            return
-        }
-
-        val manager = appContext.getSystemService(MediaSessionManager::class.java)
-        mediaSessionManager = manager
-        if (manager == null) {
-            onSnapshot(null)
-            return
-        }
-
-        try {
-            manager.addOnActiveSessionsChangedListener(
-                activeSessionsListener,
-                listenerComponent,
-                handler,
-            )
-        } catch (_: SecurityException) {
-            onSnapshot(null)
-            return
-        } catch (_: RuntimeException) {
-            onSnapshot(null)
-            return
-        }
-        started = true
+        if (wanted) return
+        wanted = true
         refresh()
     }
 
@@ -95,20 +73,46 @@ class DlsiteSessionTracker(
      * position drift and picks up sessions that appeared between callbacks.
      */
     fun refresh() {
+        if (!wanted) return
+
         if (!hasNotificationAccess(appContext)) {
+            removeActiveSessionsListener()
             detachController()
             onSnapshot(null)
             return
         }
 
-        val manager = mediaSessionManager
-            ?: appContext.getSystemService(MediaSessionManager::class.java)
-            ?: return
+        val manager = appContext.getSystemService(MediaSessionManager::class.java)
+        if (manager == null) {
+            detachController()
+            onSnapshot(null)
+            return
+        }
         mediaSessionManager = manager
+
+        if (!activeSessionsListenerRegistered) {
+            try {
+                manager.addOnActiveSessionsChangedListener(
+                    activeSessionsListener,
+                    listenerComponent,
+                    handler,
+                )
+                activeSessionsListenerRegistered = true
+            } catch (_: SecurityException) {
+                detachController()
+                onSnapshot(null)
+                return
+            } catch (_: RuntimeException) {
+                detachController()
+                onSnapshot(null)
+                return
+            }
+        }
 
         val controllers = try {
             manager.getActiveSessions(listenerComponent)
         } catch (_: SecurityException) {
+            removeActiveSessionsListener()
             detachController()
             onSnapshot(null)
             return
@@ -119,11 +123,19 @@ class DlsiteSessionTracker(
     }
 
     fun stop() {
+        wanted = false
+        removeActiveSessionsListener()
         detachController()
-        mediaSessionManager?.removeOnActiveSessionsChangedListener(activeSessionsListener)
         mediaSessionManager = null
-        started = false
         onSnapshot(null)
+    }
+
+    private fun removeActiveSessionsListener() {
+        if (!activeSessionsListenerRegistered) return
+        runCatching {
+            mediaSessionManager?.removeOnActiveSessionsChangedListener(activeSessionsListener)
+        }
+        activeSessionsListenerRegistered = false
     }
 
     private fun attachBestController(controllers: List<MediaController>) {
