@@ -19,16 +19,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -40,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.orangecat624.lrchud.ProbeActivity
@@ -71,6 +80,7 @@ import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.overlay.OverlaySettings
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
+import io.github.orangecat624.lrchud.ui.components.CatMotif
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -158,7 +168,27 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("幕读 · 字幕") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                ),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "幕读",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .background(MaterialTheme.colorScheme.secondary, CircleShape),
+                        )
+                    }
+                },
                 actions = {
                     TextButton(
                         onClick = {
@@ -220,17 +250,42 @@ private fun LrcEmptyContent(
         contentAlignment = Alignment.Center,
     ) {
         Column(
+            modifier = Modifier.widthIn(max = 360.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("还没有选择字幕文件", style = MaterialTheme.typography.titleMedium)
+            CatMotif(modifier = Modifier.size(112.dp))
             Text(
-                text = "选择一个 .lrc 文件后，这里会显示解析出的时间轴和字幕。",
+                text = "还没有字幕文件",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "选一个 .lrc 文件，字幕就会跟着 DLsite Sound 的播放进度走。",
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = onPickFile) {
+            Button(
+                onClick = onPickFile,
+                modifier = Modifier.height(48.dp),
+            ) {
                 Text("选择 LRC 文件")
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .background(MaterialTheme.colorScheme.secondary, CircleShape),
+                )
+                Text(
+                    text = "本地读取 · 不使用网络",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -298,34 +353,62 @@ private fun LrcLoadedContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = file.fileName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = "编码：${file.charsetName} · 共 ${file.document.lines.size} 行 · " +
-                    "LRC 偏移：${file.document.offsetMs} ms",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                OutlinedButton(onClick = onPickFile) {
-                    Text("更换 LRC 文件")
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("实时同步", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = liveSyncEnabled,
-                        onCheckedChange = { liveSyncEnabled = it },
-                    )
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CatMotif(modifier = Modifier.size(48.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = file.fileName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "编码：${file.charsetName} · 共 ${file.document.lines.size} 行 · " +
+                                    "LRC 偏移：${file.document.offsetMs} ms",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = onPickFile) {
+                            Text("更换字幕")
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text("实时同步", style = MaterialTheme.typography.labelLarge)
+                            Switch(
+                                checked = liveSyncEnabled,
+                                onCheckedChange = { liveSyncEnabled = it },
+                            )
+                        }
+                    }
                 }
             }
             if (liveSyncEnabled) {
@@ -344,15 +427,14 @@ private fun LrcLoadedContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             itemsIndexed(file.document.lines) { index, line ->
                 LrcLineRow(
                     line = line,
                     highlighted = index == highlightedIndex,
                 )
-                if (index != file.document.lines.lastIndex) {
-                    HorizontalDivider()
-                }
             }
         }
     }
@@ -374,7 +456,32 @@ private fun OverlayControls(file: LoadedLrcFile) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .background(MaterialTheme.colorScheme.secondary, CircleShape),
+                )
+                Text(
+                    text = "悬浮字幕",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -432,6 +539,7 @@ private fun OverlayControls(file: LoadedLrcFile) {
         }
         if (showSettings) {
             OverlaySettingsDialog(onDismiss = { showSettings = false })
+        }
         }
     }
 }
@@ -647,26 +755,46 @@ private fun LrcLineRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (highlighted) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                color = if (highlighted) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                 } else {
                     Color.Transparent
                 },
+                shape = RoundedCornerShape(12.dp),
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(22.dp)
+                .background(
+                    color = if (highlighted) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        Color.Transparent
+                    },
+                    shape = RoundedCornerShape(50),
+                ),
+        )
         Text(
             text = formatTimestamp(line.timeMs),
             modifier = Modifier.width(104.dp),
             style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (highlighted) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
         )
         Text(
             text = line.text.ifEmpty { "（空字幕）" },
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (highlighted) FontWeight.Medium else FontWeight.Normal,
             color = if (line.text.isEmpty()) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             } else {
