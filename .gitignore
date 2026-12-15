@@ -1,0 +1,25 @@
+*.iml
+.gradle
+.kotlin/
+.idea/
+/local.properties
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Signing material and local secrets
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Local media, subtitle files, and other private test inputs.
+# The open-source repository must not contain copyrighted audio or subtitles.
+/private/
+/samples/
+/.tools/
+*.apk
+*.aab
