@@ -15,7 +15,7 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 
 普通第三方应用在用户授予“通知使用权”后，也可以通过 `MediaSessionManager` 读取这些信息。暂停时位置停止、恢复后继续播放，这些状态变化也已经在应用内验证。详见 [docs/feasibility.md](docs/feasibility.md)。
 
-当前 0.4.0 版本可以选择手机里的 LRC 文件、预览解析结果，在应用内开启“实时同步”，并通过前台服务在其他应用上方显示悬浮字幕。悬浮字幕的基础实现见 [docs/overlay.md](docs/overlay.md)。原来的“会话连接测试”页面保留在右上角。LRC 解析的支持范围见 [docs/lrc-format.md](docs/lrc-format.md)。
+当前 0.4.0 版本可以选择手机里的 LRC 文件、预览解析结果，在应用内开启“实时同步”，并通过前台服务在其他应用上方显示悬浮字幕。悬浮字幕已在 iQOO Neo10 / Android 16 真机上验证了显示、拖动、暂停与继续、通知栏停止；实现细节和验证记录见 [docs/overlay.md](docs/overlay.md)。原来的“会话连接测试”页面保留在右上角。LRC 解析的支持范围见 [docs/lrc-format.md](docs/lrc-format.md)。
 
 ## 目标功能
 
