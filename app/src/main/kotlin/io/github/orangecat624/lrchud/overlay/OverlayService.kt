@@ -48,6 +48,10 @@ class OverlayService : Service() {
     private var promotedToForeground = false
     private var fontSizeSp = OverlaySettings.DEFAULT_FONT_SIZE_SP
     private var clickThrough = false
+    private var displayWidth = 0
+    private var displayHeight = 0
+    private var lastOverlayWidth = 0
+    private var lastOverlayHeight = 0
 
     private val overlayTicker = object : Runnable {
         override fun run() {
@@ -59,6 +63,7 @@ class OverlayService : Service() {
     private val sessionRefresh = object : Runnable {
         override fun run() {
             tracker?.refresh()
+            refreshOverlayGeometry()
             mainHandler.postDelayed(this, SESSION_REFRESH_INTERVAL_MS)
         }
     }
@@ -74,6 +79,9 @@ class OverlayService : Service() {
         super.onCreate()
         createNotificationChannel()
         windowManager = getSystemService(WindowManager::class.java)
+        val (initialWidth, initialHeight) = currentDisplaySize()
+        displayWidth = initialWidth
+        displayHeight = initialHeight
         loadSettings()
         OverlaySettings.registerListener(this, settingsListener)
         mainHandler.post(overlayTicker)
@@ -175,7 +183,7 @@ class OverlayService : Service() {
     }
 
     private fun createOverlayView(): TextView {
-        val maxWidth = (resources.displayMetrics.widthPixels * 0.9f).toInt()
+        val maxWidth = (displayWidth * 0.9f).toInt()
         val cornerRadius = dp(12).toFloat()
         val background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -198,7 +206,6 @@ class OverlayService : Service() {
     }
 
     private fun createOverlayParams(): WindowManager.LayoutParams {
-        val metrics = resources.displayMetrics
         return WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -213,7 +220,7 @@ class OverlayService : Service() {
                 y = saved.second
             } else {
                 x = 0
-                y = (metrics.heightPixels * 0.72f).toInt()
+                y = (displayHeight * 0.72f).toInt()
             }
         }
     }
@@ -242,6 +249,76 @@ class OverlayService : Service() {
         runCatching { windowManager.updateViewLayout(view, params) }
     }
 
+    private fun currentDisplaySize(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = runCatching {
+                windowManager.currentWindowMetrics.bounds
+            }.getOrNull()
+            if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+                return bounds.width() to bounds.height()
+            }
+        }
+        val metrics = resources.displayMetrics
+        return metrics.widthPixels to metrics.heightPixels
+    }
+
+    private fun refreshOverlayGeometry() {
+        val (newWidth, newHeight) = currentDisplaySize()
+        if (newWidth <= 0 || newHeight <= 0) return
+
+        val sizeChanged = newWidth != displayWidth || newHeight != displayHeight
+        val oldWidth = displayWidth
+        val oldHeight = displayHeight
+        if (sizeChanged) {
+            displayWidth = newWidth
+            displayHeight = newHeight
+        }
+
+        val view = overlayView ?: return
+        val params = overlayParams ?: return
+        val viewWidth = view.width.takeIf { it > 0 } ?: lastOverlayWidth
+        val viewHeight = view.height.takeIf { it > 0 } ?: lastOverlayHeight
+        val currentX = params.x
+        val currentY = params.y
+        val (newX, newY) = if (sizeChanged) {
+            OverlayGeometry.scaledAndClampedPosition(
+                x = currentX,
+                y = currentY,
+                oldWidth = oldWidth,
+                oldHeight = oldHeight,
+                newWidth = newWidth,
+                newHeight = newHeight,
+                overlayWidth = viewWidth,
+                overlayHeight = viewHeight,
+            )
+        } else {
+            OverlayGeometry.clampedPosition(
+                x = currentX,
+                y = currentY,
+                displayWidth = newWidth,
+                displayHeight = newHeight,
+                overlayWidth = viewWidth,
+                overlayHeight = viewHeight,
+            )
+        }
+
+        if (sizeChanged) {
+            val newMaxWidth = (newWidth * 0.9f).toInt()
+            if (view.maxWidth != newMaxWidth) {
+                view.maxWidth = newMaxWidth
+            }
+        }
+
+        if (newX != currentX || newY != currentY) {
+            params.x = newX
+            params.y = newY
+        }
+        if (sizeChanged || newX != currentX || newY != currentY) {
+            runCatching { windowManager.updateViewLayout(view, params) }
+            OverlaySettings.savePosition(this, params.x, params.y)
+        }
+    }
+
     private fun installDragHandler(
         view: TextView,
         params: WindowManager.LayoutParams,
@@ -262,13 +339,16 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    val metrics = resources.displayMetrics
-                    val maxAbsX = ((metrics.widthPixels - touchedView.width) / 2).coerceAtLeast(0)
-                    val maxY = (metrics.heightPixels - touchedView.height).coerceAtLeast(0)
-                    params.x = (startX + (event.rawX - startRawX).toInt())
-                        .coerceIn(-maxAbsX, maxAbsX)
-                    params.y = (startY + (event.rawY - startRawY).toInt())
-                        .coerceIn(0, maxY)
+                    val (newX, newY) = OverlayGeometry.clampedPosition(
+                        x = startX + (event.rawX - startRawX).toInt(),
+                        y = startY + (event.rawY - startRawY).toInt(),
+                        displayWidth = displayWidth,
+                        displayHeight = displayHeight,
+                        overlayWidth = touchedView.width,
+                        overlayHeight = touchedView.height,
+                    )
+                    params.x = newX
+                    params.y = newY
                     windowManager.updateViewLayout(touchedView, params)
                     true
                 }
@@ -284,6 +364,8 @@ class OverlayService : Service() {
 
     private fun updateOverlay() {
         val view = overlayView ?: return
+        if (view.width > 0) lastOverlayWidth = view.width
+        if (view.height > 0) lastOverlayHeight = view.height
         val snapshot = playbackSnapshot
         val currentDocument = document
 
