@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title desc">
+  <title id="title">橘猫听歌入睡 · App 图标</title>
+  <desc id="desc">一只戴着青绿色耳机、闭眼睡着的橘猫大头照，头顶有表示睡眠的 Zzz 与金色音符，耳机线在左下角卷成黄金螺旋。</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFCF4"/>
+      <stop offset="0.55" stop-color="#FFF4E1"/>
+      <stop offset="1" stop-color="#FFE6C4"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFD9A6" stop-opacity="0.55"/>
+      <stop offset="0.72" stop-color="#FFD9A6" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#FFD9A6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB964"/>
+      <stop offset="1" stop-color="#F0913B"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#47B8AA"/>
+      <stop offset="1" stop-color="#229089"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD166"/>
+      <stop offset="1" stop-color="#F2A93B"/>
+    </linearGradient>
+    <clipPath id="round">
+      <rect width="1024" height="1024" rx="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <!-- 背景：奶油色渐变 + 暖色光晕 -->
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <circle cx="512" cy="522" r="470" fill="url(#halo)"/>
+
+    <!-- 轨道辅助线：与头带、光晕同心；外圈 55 颗圆点（Fibonacci 数） -->
+    <g fill="none" stroke="#D89252">
+      <circle cx="512" cy="522" r="428" stroke-width="4" opacity="0.30"/>
+      <circle cx="512" cy="522" r="466" stroke-width="8" stroke-linecap="round" stroke-dasharray="0.01 53.2257" opacity="0.44"/>
+    </g>
+
+    <!-- 睡眠符号 Zzz：直立 Z 字，边长按 Fibonacci 数 34 / 55 / 89 递增 -->
+    <g fill="none" stroke="#3A2A22" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 72 178 H 106 L 72 212 H 106" stroke-width="12" opacity="0.74"/>
+      <path d="M 130 118 H 185 L 130 173 H 185" stroke-width="15" opacity="0.87"/>
+      <path d="M 206 42 H 295 L 206 131 H 295" stroke-width="19"/>
+    </g>
+
+    <!-- 音符 -->
+    <g>
+      <ellipse cx="844" cy="250" rx="29" ry="21" transform="rotate(-22 844 250)" fill="url(#gold)" stroke="#3A2A22" stroke-width="14"/>
+      <ellipse cx="926" cy="222" rx="29" ry="21" transform="rotate(-22 926 222)" fill="url(#gold)" stroke="#3A2A22" stroke-width="14"/>
+      <path d="M 871 239 L 871 152 M 953 211 L 953 125" fill="none" stroke="#3A2A22" stroke-width="16" stroke-linecap="round"/>
+      <path d="M 857 147 L 967 116 L 967 146 L 857 177 Z" fill="url(#gold)" stroke="#3A2A22" stroke-width="14" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 耳机线：从耳罩垂落后卷成 Fibonacci 黄金螺旋（每 1/4 圈半径 ÷ φ） -->
+    <path d="M 180 698 C 180 800 242 800 242 880 A 88.00 88.00 0 0 0 330.00 968.00 A 54.39 54.39 0 0 0 384.39 913.61 A 33.61 33.61 0 0 0 350.77 880.00 A 20.77 20.77 0 0 0 330.00 900.77 A 12.84 12.84 0 0 0 342.84 913.61 A 7.93 7.93 0 0 0 350.77 905.68 A 4.90 4.90 0 0 0 345.87 900.77" fill="none" stroke="#3A2A22" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- 头带：圆弧圆心 (512, 522)，半径 356 -->
+    <path d="M 166.57 435.88 A 356 356 0 0 1 857.43 435.88" fill="none" stroke="#3A2A22" stroke-width="76" stroke-linecap="round"/>
+    <path d="M 166.57 435.88 A 356 356 0 0 1 857.43 435.88" fill="none" stroke="#2FA095" stroke-width="36" stroke-linecap="round"/>
+
+    <!-- 耳朵 -->
+    <g fill="url(#fur)" stroke="#3A2A22" stroke-width="24" stroke-linejoin="round">
+      <path d="M 258 448 C 244 372 260 274 288 224 C 304 194 336 196 368 220 C 422 260 462 302 500 344 L 456 500 Z"/>
+      <path d="M 766 448 C 780 372 764 274 736 224 C 720 194 688 196 656 220 C 602 260 562 302 524 344 L 568 500 Z"/>
+    </g>
+    <g fill="#FBC5A2">
+      <path d="M 310 388 C 300 326 312 270 328 242 C 344 246 380 276 430 320 L 402 436 Z"/>
+      <path d="M 714 388 C 724 326 712 270 696 242 C 680 246 644 276 594 320 L 622 436 Z"/>
+    </g>
+
+    <!-- 头部轮廓 -->
+    <path d="M 512 272 C 660 272 782 376 786 538 C 790 694 672 812 512 812 C 352 812 234 694 238 538 C 242 376 364 272 512 272 Z" fill="url(#fur)" stroke="#3A2A22" stroke-width="24"/>
+
+    <!-- 额头虎斑 -->
+    <g fill="none" stroke="#DA7728" stroke-width="22" stroke-linecap="round">
+      <path d="M 512 298 C 510 320 514 338 512 354"/>
+      <path d="M 468 304 C 471 320 477 336 484 348"/>
+      <path d="M 556 304 C 553 320 547 336 540 348"/>
+    </g>
+
+    <!-- 口鼻浅色区与腮红 -->
+    <g fill="#FFE2BE" opacity="0.62">
+      <ellipse cx="462" cy="664" rx="68" ry="50"/>
+      <ellipse cx="562" cy="664" rx="68" ry="50"/>
+    </g>
+    <g fill="#EF7C54" opacity="0.28">
+      <ellipse cx="336" cy="654" rx="36" ry="19"/>
+      <ellipse cx="688" cy="654" rx="36" ry="19"/>
+    </g>
+
+    <!-- 闭眼 -->
+    <g fill="none" stroke="#3A2A22" stroke-width="20" stroke-linecap="round">
+      <path d="M 356 588 C 376 616 432 616 452 588"/>
+      <path d="M 572 588 C 592 616 648 616 668 588"/>
+    </g>
+
+    <!-- 胡须 -->
+    <g fill="none" stroke="#3A2A22" stroke-width="12" stroke-linecap="round" opacity="0.86">
+      <path d="M 378 660 C 340 646 306 642 280 644"/>
+      <path d="M 380 682 C 340 682 304 688 274 696"/>
+      <path d="M 646 660 C 684 646 718 642 744 644"/>
+      <path d="M 644 682 C 684 682 720 688 750 696"/>
+    </g>
+
+    <!-- 鼻子 -->
+    <path d="M 492 626 C 498 617 526 617 532 626 C 530 640 520 650 512 654 C 504 650 494 640 492 626 Z" fill="#E87955" stroke="#3A2A22" stroke-width="14" stroke-linejoin="round"/>
+
+    <!-- 嘴 -->
+    <g fill="none" stroke="#3A2A22" stroke-width="15" stroke-linecap="round">
+      <path d="M 512 654 L 512 668"/>
+      <path d="M 512 668 Q 496 686 474 674"/>
+      <path d="M 512 668 Q 528 686 550 674"/>
+    </g>
+
+    <!-- 耳罩：同心胶囊形 -->
+    <g>
+      <rect x="112" y="448" width="136" height="250" rx="68" fill="url(#teal)" stroke="#3A2A22" stroke-width="24"/>
+      <rect x="776" y="448" width="136" height="250" rx="68" fill="url(#teal)" stroke="#3A2A22" stroke-width="24"/>
+      <rect x="154" y="490" width="52" height="166" rx="26" fill="#FFF1DA" stroke="#3A2A22" stroke-width="16"/>
+      <rect x="818" y="490" width="52" height="166" rx="26" fill="#FFF1DA" stroke="#3A2A22" stroke-width="16"/>
+    </g>
+  </g>
+</svg>

@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-16。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0，需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标。需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：0.10.0（versionCode 10）
+- 当前版本：0.10.1（versionCode 11）
 - 开发工程路径：`D:\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A），Android 16，OriginOS 6
 - 目标播放器：DLsite Sound 2.26.1，包名 `jp.co.eisys.dlsitesound`
@@ -30,9 +30,10 @@
 - 点击穿透、位置记忆、暂停与继续、倍速变化、拖动进度等基础行为；
 - 发布签名配置与正式签名的 release APK 构建。
 
-界面与体验更新（0.10.0）：
+界面与体验更新（0.10.x）：
 
-- 紫色主题、橘色点缀、橘猫气泡装饰和主界面重排；应用桌面图标未修改；
+- 紫色主题、橘色点缀、橘猫气泡装饰和主界面重排；
+- 桌面图标：按用户提供的“橘猫听歌入睡”素材替换（0.10.1）。Android 8+ 使用自适应图标（84dp 插画前景 + 奶油渐变背景），旧系统使用圆角/圆形兼容位图；没有提供单色主题图层；
 - 歌词式悬浮字幕：`RecyclerView` 垂直列表、当前句高亮居中、随机进度更新；
 - 手指上下滑动查看前后句，停止滑动约 3 秒后自动回到当前句；
 - 当前句用真实 `TextView` 行高自动缩放字号，保证长句完整显示；
@@ -63,6 +64,13 @@
 - 锁屏界面上的字幕显示：测试手机设置了安全锁屏，没有按下电源键锁屏，以免锁定后无法继续自动化测试。实现使用的是 `FLAG_SHOW_WHEN_LOCKED`，需要人工确认一次锁屏界面效果；
 - 真实等待 25 分钟息屏后的退出：计时逻辑已由 6 个单元测试覆盖；同样因为安全锁屏没有做真实熄屏测试。设备真正深度休眠时进程可能不运行，服务会在恢复 CPU/亮屏时立即判断并停止，这一点属于 Android 调度限制。
 
+### 桌面图标（2026-12-16，0.10.1）
+
+- 使用用户提供的“橘猫听歌入睡”素材重新生成桌面图标：Android 8+ 使用 84 dp 插画前景 + 奶油色渐变背景的自适应图标，旧系统使用圆角方形和圆形兼容 WebP 位图；
+- 0.10.1 debug 安装后，在系统“应用信息”页确认显示了新的橘猫图标，版本为 0.10.1；
+- 没有提供 `<monochrome>` 单色主题图层，因此系统主题图标不会为橘猫插画重新着色；
+- 没有在桌面截屏，以免把用户其他应用信息带入测试文件。
+
 ### 基础功能回归（0.9.0 及以前）
 
 - 悬浮字幕显示、拖动、暂停/继续、拖动进度、倍速变化、横竖屏旋转、通知栏停止、点击穿透、位置记忆均已真机验证；
@@ -81,8 +89,8 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 ```
 
 - 当前 52 个 JVM 单元测试通过（新增 6 个 `ScreenOffAutoExitTimer` 测试）；
-- 0.10.0 的 `assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`；
-- 当前手机安装的是 debug 0.10.0；release APK 已生成但尚未替换安装；
+- 0.10.1 的 `assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`；
+- 当前手机安装的是 debug 0.10.1；release APK 已生成但尚未替换安装；
 - 最终检查时已清理手机上的测试 LRC、测试截图、悬浮设置和教程已读标记；DLsite Sound 已暂停；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
 - 应用没有申请 `INTERNET` 权限。
@@ -95,13 +103,13 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 长时间运行稳定性，尤其是进程被系统终止后的恢复；
 - 分屏、自由窗口和复杂多窗口场景；
 - GitHub Release 发布，以及把手机切换为正式签名版本；
-- 应用桌面图标暂未设计（用户要求之后单独讨论）。
+- 桌面图标为彩色插画，没有提供单色主题图层；系统主题图标不会自动给图标换色。
 
 下一步建议：
 
 1. 人工验证锁屏显示和息屏自动退出（需要先解锁手机）；
 2. 将手机切换到正式签名版本并重新授予权限；
-3. 发布 GitHub Release（0.10.0）；
+3. 发布 GitHub Release（0.10.1）；
 4. 继续处理进程恢复、分屏等已知限制。
 
 ## 注意
@@ -114,7 +122,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
   - 密钥库：`lrchud-release.jks`
   - 密码备份：`CREDENTIALS.txt`
   - 一键备份压缩包：`lrchud-signing-backup.zip`
-  - 0.10.0 正式包：`lrchud-0.10.0-release.apk`（0.9.0 的正式包也仍在同目录）
+  - 0.10.1 正式包：`lrchud-0.10.1-release.apk`（0.10.0 和 0.9.0 的正式包也仍在同目录）
   - Gradle 本地签名配置：工程根目录的 `keystore.properties`（已被 Git 忽略）
   - 这些文件不能提交到仓库，也不能丢失；丢失后将无法给已发布的 APK 做同签名升级。
 - 如果会话被自动压缩，代码、文档和 Git 提交仍然是可靠记录，不要依赖聊天记忆恢复细节。
