@@ -12,6 +12,7 @@ import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -122,7 +123,7 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         }
 
         uiState = LrcPreviewUiState.Loading
-        uiState = withContext(Dispatchers.IO) {
+        val loadedState = withContext(Dispatchers.IO) {
             try {
                 LrcPreviewUiState.Loaded(loadLrcFile(context, Uri.parse(uriString)))
             } catch (e: CancellationException) {
@@ -135,6 +136,20 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
                 LrcPreviewUiState.Error("读取文件失败：${e.message ?: "未知错误"}")
             } catch (e: RuntimeException) {
                 LrcPreviewUiState.Error("读取 LRC 失败：${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+        uiState = loadedState
+        if (loadedState is LrcPreviewUiState.Loaded && OverlayService.isRunning) {
+            val overlayText = withContext(Dispatchers.IO) { OverlayLrcStore.loadText(context) }
+            if (overlayText != loadedState.file.sourceText) {
+                withContext(Dispatchers.IO) {
+                    OverlayLrcStore.save(context, loadedState.file)
+                }
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, OverlayService::class.java),
+                )
+                Toast.makeText(context, "悬浮字幕已更新", Toast.LENGTH_SHORT).show()
             }
         }
     }

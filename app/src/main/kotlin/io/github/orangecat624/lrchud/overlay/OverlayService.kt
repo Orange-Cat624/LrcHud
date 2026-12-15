@@ -77,6 +77,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         createNotificationChannel()
         windowManager = getSystemService(WindowManager::class.java)
         val (initialWidth, initialHeight) = currentDisplaySize()
@@ -128,6 +129,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         mainHandler.removeCallbacksAndMessages(null)
         OverlaySettings.unregisterListener(this, settingsListener)
         tracker?.stop()
@@ -459,6 +461,10 @@ class OverlayService : Service() {
 
     companion object {
         const val ACTION_STOP = "io.github.orangecat624.lrchud.action.STOP_OVERLAY"
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
 
         private const val CHANNEL_ID = "lrchud_overlay"
         private const val NOTIFICATION_ID = 1001

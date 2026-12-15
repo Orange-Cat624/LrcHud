@@ -24,9 +24,13 @@ object OverlayLrcStore {
     }
 
     fun load(context: Context): LrcDocument? {
+        val text = loadText(context) ?: return null
+        return LrcParser.parse(text)
+    }
+
+    fun loadText(context: Context): String? {
         val file = File(context.filesDir, FILE_NAME)
         if (!file.isFile) return null
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return null
-        return LrcParser.parse(text)
+        return runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
     }
 }
