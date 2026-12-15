@@ -12,6 +12,13 @@ import android.content.SharedPreferences
 object OverlaySettings {
     private const val PREFERENCES_NAME = "overlay_settings"
     private const val KEY_FONT_SIZE_SP = "font_size_sp"
+    private const val KEY_FONT_FAMILY = "font_family"
+    private const val KEY_TEXT_COLOR = "text_color"
+    private const val KEY_TEXT_ALPHA = "text_alpha"
+    private const val KEY_BACKGROUND_ALPHA = "background_alpha"
+    private const val KEY_BORDER_WIDTH_DP = "border_width_dp"
+    private const val KEY_PANEL_WIDTH_FRACTION = "panel_width_fraction"
+    private const val KEY_PANEL_HEIGHT_FRACTION = "panel_height_fraction"
     private const val KEY_CLICK_THROUGH = "click_through"
     private const val KEY_POSITION_X = "position_x"
     private const val KEY_POSITION_Y = "position_y"
@@ -19,6 +26,30 @@ object OverlaySettings {
     const val DEFAULT_FONT_SIZE_SP = 18f
     const val MIN_FONT_SIZE_SP = 14f
     const val MAX_FONT_SIZE_SP = 30f
+    const val MIN_AUTO_FONT_SIZE_SP = 8f
+
+    const val DEFAULT_FONT_FAMILY = "sans-serif"
+    val FONT_FAMILIES = listOf("sans-serif", "serif", "monospace", "sans-serif-light")
+
+    const val DEFAULT_TEXT_COLOR: Int = -1
+    const val DEFAULT_TEXT_ALPHA = 1f
+    const val MIN_TEXT_ALPHA = 0.35f
+    const val MAX_TEXT_ALPHA = 1f
+
+    const val DEFAULT_BACKGROUND_ALPHA = 0.42f
+    const val MIN_BACKGROUND_ALPHA = 0.20f
+    const val MAX_BACKGROUND_ALPHA = 0.85f
+
+    const val DEFAULT_BORDER_WIDTH_DP = 1f
+    const val MIN_BORDER_WIDTH_DP = 0f
+    const val MAX_BORDER_WIDTH_DP = 4f
+
+    const val DEFAULT_PANEL_WIDTH_FRACTION = 0.92f
+    const val DEFAULT_PANEL_HEIGHT_FRACTION = 0.30f
+    const val MIN_PANEL_WIDTH_FRACTION = 0.50f
+    const val MAX_PANEL_WIDTH_FRACTION = 0.98f
+    const val MIN_PANEL_HEIGHT_FRACTION = 0.16f
+    const val MAX_PANEL_HEIGHT_FRACTION = 0.70f
 
     fun fontSizeSp(context: Context): Float =
         preferences(context)
@@ -28,6 +59,78 @@ object OverlaySettings {
     fun setFontSizeSp(context: Context, value: Float) {
         preferences(context).edit()
             .putFloat(KEY_FONT_SIZE_SP, value.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP))
+            .apply()
+    }
+
+    fun fontFamily(context: Context): String {
+        val family = preferences(context).getString(KEY_FONT_FAMILY, DEFAULT_FONT_FAMILY)
+        return if (family in FONT_FAMILIES) family ?: DEFAULT_FONT_FAMILY else DEFAULT_FONT_FAMILY
+    }
+
+    fun setFontFamily(context: Context, family: String) {
+        val safeFamily = if (family in FONT_FAMILIES) family else DEFAULT_FONT_FAMILY
+        preferences(context).edit().putString(KEY_FONT_FAMILY, safeFamily).apply()
+    }
+
+    fun textColor(context: Context): Int =
+        preferences(context).getInt(KEY_TEXT_COLOR, DEFAULT_TEXT_COLOR)
+
+    fun setTextColor(context: Context, color: Int) {
+        preferences(context).edit().putInt(KEY_TEXT_COLOR, color).apply()
+    }
+
+    fun textAlpha(context: Context): Float =
+        preferences(context)
+            .getFloat(KEY_TEXT_ALPHA, DEFAULT_TEXT_ALPHA)
+            .coerceIn(MIN_TEXT_ALPHA, MAX_TEXT_ALPHA)
+
+    fun setTextAlpha(context: Context, value: Float) {
+        preferences(context).edit()
+            .putFloat(KEY_TEXT_ALPHA, value.coerceIn(MIN_TEXT_ALPHA, MAX_TEXT_ALPHA))
+            .apply()
+    }
+
+    fun backgroundAlpha(context: Context): Float =
+        preferences(context)
+            .getFloat(KEY_BACKGROUND_ALPHA, DEFAULT_BACKGROUND_ALPHA)
+            .coerceIn(MIN_BACKGROUND_ALPHA, MAX_BACKGROUND_ALPHA)
+
+    fun setBackgroundAlpha(context: Context, value: Float) {
+        preferences(context).edit()
+            .putFloat(KEY_BACKGROUND_ALPHA, value.coerceIn(MIN_BACKGROUND_ALPHA, MAX_BACKGROUND_ALPHA))
+            .apply()
+    }
+
+    fun borderWidthDp(context: Context): Float =
+        preferences(context)
+            .getFloat(KEY_BORDER_WIDTH_DP, DEFAULT_BORDER_WIDTH_DP)
+            .coerceIn(MIN_BORDER_WIDTH_DP, MAX_BORDER_WIDTH_DP)
+
+    fun setBorderWidthDp(context: Context, value: Float) {
+        preferences(context).edit()
+            .putFloat(KEY_BORDER_WIDTH_DP, value.coerceIn(MIN_BORDER_WIDTH_DP, MAX_BORDER_WIDTH_DP))
+            .apply()
+    }
+
+    fun panelWidthFraction(context: Context): Float =
+        preferences(context)
+            .getFloat(KEY_PANEL_WIDTH_FRACTION, DEFAULT_PANEL_WIDTH_FRACTION)
+            .coerceIn(MIN_PANEL_WIDTH_FRACTION, MAX_PANEL_WIDTH_FRACTION)
+
+    fun setPanelWidthFraction(context: Context, value: Float) {
+        preferences(context).edit()
+            .putFloat(KEY_PANEL_WIDTH_FRACTION, value.coerceIn(MIN_PANEL_WIDTH_FRACTION, MAX_PANEL_WIDTH_FRACTION))
+            .apply()
+    }
+
+    fun panelHeightFraction(context: Context): Float =
+        preferences(context)
+            .getFloat(KEY_PANEL_HEIGHT_FRACTION, DEFAULT_PANEL_HEIGHT_FRACTION)
+            .coerceIn(MIN_PANEL_HEIGHT_FRACTION, MAX_PANEL_HEIGHT_FRACTION)
+
+    fun setPanelHeightFraction(context: Context, value: Float) {
+        preferences(context).edit()
+            .putFloat(KEY_PANEL_HEIGHT_FRACTION, value.coerceIn(MIN_PANEL_HEIGHT_FRACTION, MAX_PANEL_HEIGHT_FRACTION))
             .apply()
     }
 
@@ -49,6 +152,20 @@ object OverlaySettings {
         preferences(context).edit()
             .putInt(KEY_POSITION_X, x)
             .putInt(KEY_POSITION_Y, y)
+            .apply()
+    }
+
+    fun clearPosition(context: Context) {
+        preferences(context).edit()
+            .remove(KEY_POSITION_X)
+            .remove(KEY_POSITION_Y)
+            .apply()
+    }
+
+    fun clearPanelSize(context: Context) {
+        preferences(context).edit()
+            .remove(KEY_PANEL_WIDTH_FRACTION)
+            .remove(KEY_PANEL_HEIGHT_FRACTION)
             .apply()
     }
 

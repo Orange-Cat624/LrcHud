@@ -7,26 +7,28 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.os.PowerManager
 import android.provider.Settings
-import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
-import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import io.github.orangecat624.lrchud.MainActivity
+import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.R
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.media.DlsitePlaybackSnapshot
@@ -39,22 +41,43 @@ class OverlayService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var windowManager: WindowManager
 
-    private var overlayView: TextView? = null
+    private var overlayView: LyricOverlayView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
-    private var displayedText: String? = null
     private var document: LrcDocument? = null
     private var playbackSnapshot: DlsitePlaybackSnapshot? = null
     private var tracker: DlsiteSessionTracker? = null
     private var promotedToForeground = false
+
     private var fontSizeSp = OverlaySettings.DEFAULT_FONT_SIZE_SP
+    private var fontFamily = OverlaySettings.DEFAULT_FONT_FAMILY
+    private var textColor = OverlaySettings.DEFAULT_TEXT_COLOR
+    private var textAlpha = OverlaySettings.DEFAULT_TEXT_ALPHA
+    private var backgroundAlpha = OverlaySettings.DEFAULT_BACKGROUND_ALPHA
+    private var borderWidthDp = OverlaySettings.DEFAULT_BORDER_WIDTH_DP
     private var clickThrough = false
+    private var panelWidthFraction = OverlaySettings.DEFAULT_PANEL_WIDTH_FRACTION
+    private var panelHeightFraction = OverlaySettings.DEFAULT_PANEL_HEIGHT_FRACTION
+
     private var displayWidth = 0
     private var displayHeight = 0
-    private var lastOverlayWidth = 0
-    private var lastOverlayHeight = 0
+    private var panelWidthPx = 0
+    private var panelHeightPx = 0
+    private val suppressedBy = mutableSetOf<String>()
+
+    private val touchSuppressed: Boolean
+        get() = suppressedBy.isNotEmpty()
+
+    private var moveStartX = 0
+    private var moveStartY = 0
+    private var resizeStartWidth = 0
+    private var resizeStartHeight = 0
+    private var resizeStartX = 0
+    private var resizeStartY = 0
+    private val screenOffAutoExit = ScreenOffAutoExitTimer(AUTO_EXIT_SCREEN_OFF_MS)
 
     private val overlayTicker = object : Runnable {
         override fun run() {
+            if (checkScreenOffTimeout()) return
             updateOverlay()
             mainHandler.postDelayed(this, TICK_INTERVAL_MS)
         }
@@ -75,6 +98,125 @@ class OverlayService : Service() {
         }
     }
 
+    private val uiStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                ACTION_UI_TOUCH_SUPPRESS -> {
+                    val token = intent.getStringExtra(EXTRA_SUPPRESSION_TOKEN).orEmpty()
+                    suppressedBy.add(token)
+                    applyInteractionFlags()
+                }
+
+                ACTION_UI_TOUCH_RESTORE -> {
+                    val token = intent.getStringExtra(EXTRA_SUPPRESSION_TOKEN).orEmpty()
+                    suppressedBy.remove(token)
+                    applyInteractionFlags()
+                }
+
+                ACTION_RESET_PANEL -> resetPanelToDefaults()
+            }
+        }
+    }
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val now = SystemClock.elapsedRealtime()
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOffAutoExit.onScreenOff(now)
+                Intent.ACTION_SCREEN_ON -> {
+                    if (screenOffAutoExit.onScreenOn(now)) {
+                        stopSelf()
+                    }
+                }
+            }
+        }
+    }
+
+    private val gestureHandler = object : LyricOverlayView.GestureListener {
+        override fun onMoveStart() {
+            val params = overlayParams ?: return
+            moveStartX = params.x
+            moveStartY = params.y
+        }
+
+        override fun onMoveBy(dx: Int, dy: Int) {
+            val view = overlayView ?: return
+            val params = overlayParams ?: return
+            val (newX, newY) = OverlayGeometry.clampedPosition(
+                x = moveStartX + dx,
+                y = moveStartY + dy,
+                displayWidth = displayWidth,
+                displayHeight = displayHeight,
+                overlayWidth = panelWidthPx,
+                overlayHeight = panelHeightPx,
+            )
+            params.x = newX
+            params.y = newY
+            updateWindowLayout(view, params)
+        }
+
+        override fun onMoveEnd() {
+            val params = overlayParams ?: return
+            OverlaySettings.savePosition(this@OverlayService, params.x, params.y)
+        }
+
+        override fun onResizeStart() {
+            val params = overlayParams ?: return
+            resizeStartWidth = params.width
+            resizeStartHeight = params.height
+            resizeStartX = params.x
+            resizeStartY = params.y
+        }
+
+        override fun onResizeBy(dx: Int, dy: Int) {
+            val view = overlayView ?: return
+            val params = overlayParams ?: return
+            val minWidth = (displayWidth * OverlaySettings.MIN_PANEL_WIDTH_FRACTION).roundToInt()
+                .coerceAtLeast(1)
+            val maxWidth = (displayWidth * OverlaySettings.MAX_PANEL_WIDTH_FRACTION).roundToInt()
+                .coerceAtLeast(minWidth)
+            val minHeight = (displayHeight * OverlaySettings.MIN_PANEL_HEIGHT_FRACTION).roundToInt()
+                .coerceAtLeast(1)
+            val maxHeight = (displayHeight * OverlaySettings.MAX_PANEL_HEIGHT_FRACTION).roundToInt()
+                .coerceAtLeast(minHeight)
+
+            val newWidth = (resizeStartWidth + dx).coerceIn(minWidth, maxWidth)
+            val newHeight = (resizeStartHeight + dy).coerceIn(minHeight, maxHeight)
+            val newX = resizeStartX + (newWidth - resizeStartWidth) / 2
+            val (clampedX, clampedY) = OverlayGeometry.clampedPosition(
+                x = newX,
+                y = resizeStartY,
+                displayWidth = displayWidth,
+                displayHeight = displayHeight,
+                overlayWidth = newWidth,
+                overlayHeight = newHeight,
+            )
+
+            params.width = newWidth
+            params.height = newHeight
+            params.x = clampedX
+            params.y = clampedY
+            panelWidthPx = newWidth
+            panelHeightPx = newHeight
+            updateWindowLayout(view, params)
+        }
+
+        override fun onResizeEnd() {
+            val params = overlayParams ?: return
+            if (displayWidth > 0 && displayHeight > 0) {
+                OverlaySettings.setPanelWidthFraction(
+                    this@OverlayService,
+                    params.width.toFloat() / displayWidth,
+                )
+                OverlaySettings.setPanelHeightFraction(
+                    this@OverlayService,
+                    params.height.toFloat() / displayHeight,
+                )
+            }
+            OverlaySettings.savePosition(this@OverlayService, params.x, params.y)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         isRunning = true
@@ -84,7 +226,28 @@ class OverlayService : Service() {
         displayWidth = initialWidth
         displayHeight = initialHeight
         loadSettings()
+        updatePanelSize()
         OverlaySettings.registerListener(this, settingsListener)
+        val uiFilter = IntentFilter().apply {
+            addAction(ACTION_UI_TOUCH_SUPPRESS)
+            addAction(ACTION_UI_TOUCH_RESTORE)
+            addAction(ACTION_RESET_PANEL)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            uiStateReceiver,
+            uiFilter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        ContextCompat.registerReceiver(
+            this,
+            screenStateReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            },
+            ContextCompat.RECEIVER_EXPORTED,
+        )
         mainHandler.post(overlayTicker)
     }
 
@@ -111,6 +274,7 @@ class OverlayService : Service() {
         }
         document = loadedDocument
         loadSettings()
+        updatePanelSize()
 
         val currentTracker = tracker ?: DlsiteSessionTracker(this, mainHandler) { snapshot ->
             playbackSnapshot = snapshot
@@ -123,6 +287,7 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        overlayView?.setLines(loadedDocument.lines)
         applyAppearance()
 
         return START_STICKY
@@ -134,6 +299,8 @@ class OverlayService : Service() {
         OverlaySettings.unregisterListener(this, settingsListener)
         tracker?.stop()
         tracker = null
+        runCatching { unregisterReceiver(uiStateReceiver) }
+        runCatching { unregisterReceiver(screenStateReceiver) }
         overlayView?.let { view ->
             runCatching { windowManager.removeView(view) }
         }
@@ -170,9 +337,10 @@ class OverlayService : Service() {
     private fun ensureOverlay(): Boolean {
         if (overlayView != null) return true
 
-        val view = createOverlayView()
+        val view = LyricOverlayView(this, gestureHandler).apply {
+            visibility = View.GONE
+        }
         val params = createOverlayParams()
-        installDragHandler(view, params)
 
         return try {
             windowManager.addView(view, params)
@@ -184,33 +352,10 @@ class OverlayService : Service() {
         }
     }
 
-    private fun createOverlayView(): TextView {
-        val maxWidth = (displayWidth * 0.9f).toInt()
-        val cornerRadius = dp(12).toFloat()
-        val background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            this.cornerRadius = cornerRadius
-            setColor(0xCC000000.toInt())
-        }
-
-        return TextView(this).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
-            gravity = Gravity.CENTER
-            maxLines = 4
-            ellipsize = TextUtils.TruncateAt.END
-            setLineSpacing(0f, 1.1f)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            this.maxWidth = maxWidth
-            setBackgroundDrawable(background)
-            visibility = android.view.View.GONE
-        }
-    }
-
     private fun createOverlayParams(): WindowManager.LayoutParams {
-        return WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+        val params = WindowManager.LayoutParams(
+            panelWidthPx,
+            panelHeightPx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             overlayWindowFlags(),
             PixelFormat.TRANSLUCENT,
@@ -218,38 +363,148 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             val saved = OverlaySettings.savedPosition(this@OverlayService)
             if (saved != null) {
-                x = saved.first
-                y = saved.second
+                val (clampedX, clampedY) = OverlayGeometry.clampedPosition(
+                    x = saved.first,
+                    y = saved.second,
+                    displayWidth = displayWidth,
+                    displayHeight = displayHeight,
+                    overlayWidth = panelWidthPx,
+                    overlayHeight = panelHeightPx,
+                )
+                x = clampedX
+                y = clampedY
             } else {
                 x = 0
-                y = (displayHeight * 0.72f).toInt()
+                y = defaultPanelY()
             }
         }
+        return params
     }
 
     private fun overlayWindowFlags(): Int {
-        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-        return if (clickThrough) {
-            flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        } else {
-            flags
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+        if (clickThrough || touchSuppressed) {
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         }
+        return flags
     }
 
     private fun loadSettings() {
         fontSizeSp = OverlaySettings.fontSizeSp(this)
+        fontFamily = OverlaySettings.fontFamily(this)
+        textColor = OverlaySettings.textColor(this)
+        textAlpha = OverlaySettings.textAlpha(this)
+        backgroundAlpha = OverlaySettings.backgroundAlpha(this)
+        borderWidthDp = OverlaySettings.borderWidthDp(this)
         clickThrough = OverlaySettings.isClickThrough(this)
+        panelWidthFraction = OverlaySettings.panelWidthFraction(this)
+        panelHeightFraction = OverlaySettings.panelHeightFraction(this)
     }
 
     private fun applyAppearance() {
         val view = overlayView ?: return
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
+        view.applyStyle(
+            maxFontSizeSp = fontSizeSp,
+            fontFamily = fontFamily,
+            textColor = textColor,
+            textAlpha = textAlpha,
+            backgroundAlpha = backgroundAlpha,
+            borderWidthDp = borderWidthDp,
+            showHandles = !clickThrough && !touchSuppressed,
+        )
+
         val params = overlayParams ?: return
+        val panelChanged = updatePanelSize()
+        val oldX = params.x
+        val oldY = params.y
+        if (panelChanged) {
+            params.width = panelWidthPx
+            params.height = panelHeightPx
+            val (newX, newY) = OverlayGeometry.clampedPosition(
+                x = oldX,
+                y = oldY,
+                displayWidth = displayWidth,
+                displayHeight = displayHeight,
+                overlayWidth = panelWidthPx,
+                overlayHeight = panelHeightPx,
+            )
+            params.x = newX
+            params.y = newY
+        }
         params.flags = overlayWindowFlags()
+        updateWindowLayout(view, params)
+        if (params.x != oldX || params.y != oldY) {
+            OverlaySettings.savePosition(this, params.x, params.y)
+        }
+    }
+
+    private fun updatePanelSize(): Boolean {
+        if (displayWidth <= 0 || displayHeight <= 0) return false
+        val newWidth = (displayWidth * panelWidthFraction).roundToInt().coerceIn(1, displayWidth)
+        val newHeight = (displayHeight * panelHeightFraction).roundToInt().coerceIn(1, displayHeight)
+        val changed = newWidth != panelWidthPx || newHeight != panelHeightPx
+        panelWidthPx = newWidth
+        panelHeightPx = newHeight
+        return changed
+    }
+
+    private fun updateWindowLayout(view: View, params: WindowManager.LayoutParams) {
         runCatching { windowManager.updateViewLayout(view, params) }
     }
+
+    /**
+     * @return true when the continuous screen-off timeout has expired and the
+     * service is stopping.
+     */
+    private fun checkScreenOffTimeout(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: true
+        if (!interactive) {
+            screenOffAutoExit.onScreenOff(now)
+            if (screenOffAutoExit.shouldExitWhileScreenOff(now)) {
+                stopSelf()
+                return true
+            }
+        } else if (screenOffAutoExit.onScreenOn(now)) {
+            stopSelf()
+            return true
+        }
+        return false
+    }
+
+    private fun applyInteractionFlags() {
+        val view = overlayView ?: return
+        view.setHandlesVisible(!clickThrough && !touchSuppressed)
+        val params = overlayParams ?: return
+        params.flags = overlayWindowFlags()
+        updateWindowLayout(view, params)
+    }
+
+    private fun resetPanelToDefaults() {
+        if (displayWidth <= 0 || displayHeight <= 0) return
+        panelWidthFraction = OverlaySettings.DEFAULT_PANEL_WIDTH_FRACTION
+        panelHeightFraction = OverlaySettings.DEFAULT_PANEL_HEIGHT_FRACTION
+        updatePanelSize()
+
+        val view = overlayView
+        val params = overlayParams
+        if (view != null && params != null) {
+            params.width = panelWidthPx
+            params.height = panelHeightPx
+            params.x = 0
+            params.y = defaultPanelY()
+            updateWindowLayout(view, params)
+        }
+
+        OverlaySettings.clearPanelSize(this)
+        OverlaySettings.clearPosition(this)
+    }
+
+    private fun defaultPanelY(): Int =
+        ((displayHeight - panelHeightPx) * 0.58f).toInt().coerceAtLeast(0)
 
     private fun currentDisplaySize(): Pair<Int, Int> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -268,106 +523,60 @@ class OverlayService : Service() {
         val (newWidth, newHeight) = currentDisplaySize()
         if (newWidth <= 0 || newHeight <= 0) return
 
-        val sizeChanged = newWidth != displayWidth || newHeight != displayHeight
-        val oldWidth = displayWidth
-        val oldHeight = displayHeight
-        if (sizeChanged) {
+        val displayChanged = newWidth != displayWidth || newHeight != displayHeight
+        val oldDisplayWidth = displayWidth
+        val oldDisplayHeight = displayHeight
+        if (displayChanged) {
             displayWidth = newWidth
             displayHeight = newHeight
         }
+        val panelChanged = updatePanelSize()
 
         val view = overlayView ?: return
         val params = overlayParams ?: return
-        val viewWidth = view.width.takeIf { it > 0 } ?: lastOverlayWidth
-        val viewHeight = view.height.takeIf { it > 0 } ?: lastOverlayHeight
+        var changed = false
+        if (panelChanged) {
+            params.width = panelWidthPx
+            params.height = panelHeightPx
+            changed = true
+        }
+
         val currentX = params.x
         val currentY = params.y
-        val (newX, newY) = if (sizeChanged) {
+        val (newX, newY) = if (displayChanged) {
             OverlayGeometry.scaledAndClampedPosition(
                 x = currentX,
                 y = currentY,
-                oldWidth = oldWidth,
-                oldHeight = oldHeight,
-                newWidth = newWidth,
-                newHeight = newHeight,
-                overlayWidth = viewWidth,
-                overlayHeight = viewHeight,
+                oldWidth = oldDisplayWidth,
+                oldHeight = oldDisplayHeight,
+                newWidth = displayWidth,
+                newHeight = displayHeight,
+                overlayWidth = panelWidthPx,
+                overlayHeight = panelHeightPx,
             )
         } else {
             OverlayGeometry.clampedPosition(
                 x = currentX,
                 y = currentY,
-                displayWidth = newWidth,
-                displayHeight = newHeight,
-                overlayWidth = viewWidth,
-                overlayHeight = viewHeight,
+                displayWidth = displayWidth,
+                displayHeight = displayHeight,
+                overlayWidth = panelWidthPx,
+                overlayHeight = panelHeightPx,
             )
         }
-
-        if (sizeChanged) {
-            val newMaxWidth = (newWidth * 0.9f).toInt()
-            if (view.maxWidth != newMaxWidth) {
-                view.maxWidth = newMaxWidth
-            }
-        }
-
         if (newX != currentX || newY != currentY) {
             params.x = newX
             params.y = newY
+            changed = true
         }
-        if (sizeChanged || newX != currentX || newY != currentY) {
-            runCatching { windowManager.updateViewLayout(view, params) }
+        if (changed) {
+            updateWindowLayout(view, params)
             OverlaySettings.savePosition(this, params.x, params.y)
-        }
-    }
-
-    private fun installDragHandler(
-        view: TextView,
-        params: WindowManager.LayoutParams,
-    ) {
-        var startX = 0
-        var startY = 0
-        var startRawX = 0f
-        var startRawY = 0f
-
-        view.setOnTouchListener { touchedView, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = params.x
-                    startY = params.y
-                    startRawX = event.rawX
-                    startRawY = event.rawY
-                    true
-                }
-
-                MotionEvent.ACTION_MOVE -> {
-                    val (newX, newY) = OverlayGeometry.clampedPosition(
-                        x = startX + (event.rawX - startRawX).toInt(),
-                        y = startY + (event.rawY - startRawY).toInt(),
-                        displayWidth = displayWidth,
-                        displayHeight = displayHeight,
-                        overlayWidth = touchedView.width,
-                        overlayHeight = touchedView.height,
-                    )
-                    params.x = newX
-                    params.y = newY
-                    windowManager.updateViewLayout(touchedView, params)
-                    true
-                }
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    OverlaySettings.savePosition(this, params.x, params.y)
-                    true
-                }
-                else -> false
-            }
         }
     }
 
     private fun updateOverlay() {
         val view = overlayView ?: return
-        if (view.width > 0) lastOverlayWidth = view.width
-        if (view.height > 0) lastOverlayHeight = view.height
         val snapshot = playbackSnapshot
         val currentDocument = document
 
@@ -388,27 +597,22 @@ class OverlayService : Service() {
             nowElapsedMs = SystemClock.elapsedRealtime(),
             durationMs = snapshot.durationMs,
         )
-        val text = LrcSynchronizer.currentLine(currentDocument, positionMs)
-            ?.line
-            ?.text
-
-        if (text.isNullOrEmpty()) {
+        val syncedLine = LrcSynchronizer.currentLine(currentDocument, positionMs)
+        if (syncedLine == null || syncedLine.line.text.isEmpty()) {
             hideOverlay(view)
             return
         }
 
-        if (displayedText != text || view.visibility != android.view.View.VISIBLE) {
-            view.text = text
-            view.visibility = android.view.View.VISIBLE
-            displayedText = text
+        if (view.visibility != View.VISIBLE) {
+            view.visibility = View.VISIBLE
         }
+        view.setCurrentLine(syncedLine.lineIndex)
     }
 
-    private fun hideOverlay(view: TextView) {
-        if (view.visibility != android.view.View.GONE) {
-            view.visibility = android.view.View.GONE
+    private fun hideOverlay(view: LyricOverlayView) {
+        if (view.visibility != View.GONE) {
+            view.visibility = View.GONE
         }
-        displayedText = null
     }
 
     private fun isDisplayableState(state: Int): Boolean = when (state) {
@@ -438,13 +642,39 @@ class OverlayService : Service() {
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_subtitle_notification)
             .setContentTitle("幕读正在显示悬浮字幕")
-            .setContentText("可以在通知中停止悬浮字幕")
+            .setContentText("可以在通知中打开设置或停止悬浮字幕")
+            .setContentIntent(mainPendingIntent())
             .setOngoing(true)
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .addAction(0, "设置", settingsPendingIntent())
             .addAction(0, "停止", stopPendingIntent())
             .build()
+
+    private fun mainPendingIntent(): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        return PendingIntent.getActivity(
+            this,
+            MAIN_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun settingsPendingIntent(): PendingIntent {
+        val intent = Intent(this, OverlaySettingsActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        return PendingIntent.getActivity(
+            this,
+            SETTINGS_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 
     private fun stopPendingIntent(): PendingIntent {
         val intent = Intent(this, OverlayService::class.java).setAction(ACTION_STOP)
@@ -456,9 +686,6 @@ class OverlayService : Service() {
         )
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).roundToInt()
-
     companion object {
         const val ACTION_STOP = "io.github.orangecat624.lrchud.action.STOP_OVERLAY"
 
@@ -466,9 +693,42 @@ class OverlayService : Service() {
         var isRunning: Boolean = false
             private set
 
+        fun setUiTouchSuppressed(
+            context: Context,
+            token: String,
+            suppressed: Boolean,
+        ) {
+            if (!isRunning) return
+            val action = if (suppressed) ACTION_UI_TOUCH_SUPPRESS else ACTION_UI_TOUCH_RESTORE
+            context.sendBroadcast(
+                Intent(action)
+                    .setPackage(context.packageName)
+                    .putExtra(EXTRA_SUPPRESSION_TOKEN, token),
+            )
+        }
+
+        fun resetPanelLayout(context: Context) {
+            if (!isRunning) {
+                OverlaySettings.clearPanelSize(context)
+                OverlaySettings.clearPosition(context)
+                return
+            }
+            context.sendBroadcast(Intent(ACTION_RESET_PANEL).setPackage(context.packageName))
+        }
+
+        private const val ACTION_UI_TOUCH_SUPPRESS =
+            "io.github.orangecat624.lrchud.action.UI_TOUCH_SUPPRESS"
+        private const val ACTION_UI_TOUCH_RESTORE =
+            "io.github.orangecat624.lrchud.action.UI_TOUCH_RESTORE"
+        private const val ACTION_RESET_PANEL =
+            "io.github.orangecat624.lrchud.action.RESET_PANEL"
+        private const val EXTRA_SUPPRESSION_TOKEN = "suppression_token"
         private const val CHANNEL_ID = "lrchud_overlay"
         private const val NOTIFICATION_ID = 1001
         private const val STOP_REQUEST_CODE = 1002
+        private const val MAIN_REQUEST_CODE = 1003
+        private const val SETTINGS_REQUEST_CODE = 1004
+        private const val AUTO_EXIT_SCREEN_OFF_MS = 25 * 60 * 1000L
         private const val TICK_INTERVAL_MS = 50L
         private const val SESSION_REFRESH_INTERVAL_MS = 1_000L
     }

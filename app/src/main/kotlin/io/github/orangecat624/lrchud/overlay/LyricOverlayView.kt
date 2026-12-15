@@ -1,0 +1,595 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Orange-Cat624
+
+package io.github.orangecat624.lrchud.overlay
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.text.Layout
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSmoothScroller
+import androidx.recyclerview.widget.RecyclerView
+import io.github.orangecat624.lrchud.lrc.LrcLine
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * The lyric-style subtitle window.
+ *
+ * The window itself is moved/resized through [GestureListener]. Inside the
+ * window, the RecyclerView scrolls like a lyrics picker: the current audio
+ * line is highlighted and centered, and after a manual scroll the view returns
+ * to the current line after [AUTO_RETURN_DELAY_MS].
+ */
+class LyricOverlayView(
+    context: Context,
+    private val gestures: GestureListener,
+) : FrameLayout(context) {
+    interface GestureListener {
+        fun onMoveStart()
+        fun onMoveBy(dx: Int, dy: Int)
+        fun onMoveEnd()
+        fun onResizeStart()
+        fun onResizeBy(dx: Int, dy: Int)
+        fun onResizeEnd()
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val layoutManager = LinearLayoutManager(context)
+    private val adapter = LyricAdapter()
+    private val recyclerView = RecyclerView(context)
+    private val dragHandleBar = FrameLayout(context)
+    private val resizeGrip = ResizeGripView(context)
+    private val measureTextView = TextView(context)
+
+    private var lines: List<LrcLine> = emptyList()
+    private var currentLineIndex = -1
+    private var autoFollow = true
+    private var programmaticScroll = false
+    private var fittedFontSizePx = 0f
+    private var handlesVisible = true
+
+    private var maxFontSizeSp = OverlaySettings.DEFAULT_FONT_SIZE_SP
+    private var fontFamily = OverlaySettings.DEFAULT_FONT_FAMILY
+    private var textColor = OverlaySettings.DEFAULT_TEXT_COLOR
+    private var textAlpha = OverlaySettings.DEFAULT_TEXT_ALPHA
+    private var backgroundAlpha = OverlaySettings.DEFAULT_BACKGROUND_ALPHA
+    private var borderWidthDp = OverlaySettings.DEFAULT_BORDER_WIDTH_DP
+
+    private var normalTypeface: Typeface = Typeface.DEFAULT
+    private var boldTypeface: Typeface = Typeface.DEFAULT_BOLD
+
+    private var dragStartRawX = 0f
+    private var dragStartRawY = 0f
+    private var resizeStartRawX = 0f
+    private var resizeStartRawY = 0f
+
+    private val itemHorizontalPadding = dp(12)
+    private val itemVerticalPadding = dp(8)
+
+    private val autoReturnRunnable = Runnable {
+        if (!autoFollow) {
+            autoFollow = true
+            applyCurrentTextStyle(centerIfFollowing = true)
+        }
+    }
+
+    private val scrollListener = object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+            when (newState) {
+                RecyclerView.SCROLL_STATE_DRAGGING -> {
+                    handler.removeCallbacks(autoReturnRunnable)
+                    autoFollow = false
+                    programmaticScroll = false
+                }
+
+                RecyclerView.SCROLL_STATE_IDLE -> {
+                    if (programmaticScroll) {
+                        programmaticScroll = false
+                    } else if (!autoFollow) {
+                        handler.removeCallbacks(autoReturnRunnable)
+                        handler.postDelayed(autoReturnRunnable, AUTO_RETURN_DELAY_MS)
+                    }
+                }
+            }
+        }
+    }
+
+    init {
+        layoutManager.orientation = RecyclerView.VERTICAL
+        recyclerView.layoutManager = layoutManager
+        recyclerView.adapter = adapter
+        recyclerView.itemAnimator = null
+        recyclerView.overScrollMode = View.OVER_SCROLL_NEVER
+        recyclerView.isVerticalScrollBarEnabled = false
+        recyclerView.clipToPadding = true
+        recyclerView.setPadding(0, 0, 0, dp(24))
+        recyclerView.addOnScrollListener(scrollListener)
+        recyclerView.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val widthChanged = (right - left) != (oldRight - oldLeft)
+            val heightChanged = (bottom - top) != (oldBottom - oldTop)
+            if (widthChanged || heightChanged) {
+                post { refreshForSizeChange() }
+            }
+        }
+
+        configureDragHandleBar()
+
+        val contentColumn = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        contentColumn.addView(
+            dragHandleBar,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(22),
+            ),
+        )
+        contentColumn.addView(
+            recyclerView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            ),
+        )
+        addView(
+            contentColumn,
+            LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        configureResizeGrip()
+        addView(
+            resizeGrip,
+            LayoutParams(dp(36), dp(36), Gravity.BOTTOM or Gravity.END),
+        )
+
+        measureTextView.apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            setIncludeFontPadding(false)
+            setLineSpacing(0f, LINE_SPACING_MULTIPLIER)
+            breakStrategy = Layout.BREAK_STRATEGY_SIMPLE
+            hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
+            gravity = Gravity.CENTER
+            setPadding(
+                itemHorizontalPadding,
+                itemVerticalPadding,
+                itemHorizontalPadding,
+                itemVerticalPadding,
+            )
+        }
+
+        updateTypefaces()
+        updateBackground()
+    }
+
+    fun setLines(newLines: List<LrcLine>) {
+        lines = newLines
+        currentLineIndex = -1
+        autoFollow = true
+        programmaticScroll = false
+        handler.removeCallbacks(autoReturnRunnable)
+        fittedFontSizePx = spToPx(maxFontSizeSp)
+        adapter.notifyDataSetChanged()
+    }
+
+    fun setCurrentLine(index: Int) {
+        if (index == currentLineIndex) return
+        val safeIndex = if (index in lines.indices) index else -1
+        val previousIndex = currentLineIndex
+        currentLineIndex = safeIndex
+
+        if (autoFollow) {
+            applyCurrentTextStyle(centerIfFollowing = true)
+        } else {
+            if (previousIndex in lines.indices) adapter.notifyItemChanged(previousIndex)
+            if (safeIndex in lines.indices) adapter.notifyItemChanged(safeIndex)
+        }
+    }
+
+    fun applyStyle(
+        maxFontSizeSp: Float,
+        fontFamily: String,
+        textColor: Int,
+        textAlpha: Float,
+        backgroundAlpha: Float,
+        borderWidthDp: Float,
+        showHandles: Boolean,
+    ) {
+        val oldFontFamily = this.fontFamily
+        val textChanged = this.maxFontSizeSp != maxFontSizeSp ||
+            this.fontFamily != fontFamily ||
+            this.textColor != textColor ||
+            this.textAlpha != textAlpha
+        val backgroundChanged = this.backgroundAlpha != backgroundAlpha ||
+            this.borderWidthDp != borderWidthDp
+        val handlesChanged = handlesVisible != showHandles
+
+        this.maxFontSizeSp = maxFontSizeSp.coerceIn(
+            OverlaySettings.MIN_FONT_SIZE_SP,
+            OverlaySettings.MAX_FONT_SIZE_SP,
+        )
+        this.fontFamily = if (fontFamily in OverlaySettings.FONT_FAMILIES) {
+            fontFamily
+        } else {
+            OverlaySettings.DEFAULT_FONT_FAMILY
+        }
+        this.textColor = textColor
+        this.textAlpha = textAlpha.coerceIn(
+            OverlaySettings.MIN_TEXT_ALPHA,
+            OverlaySettings.MAX_TEXT_ALPHA,
+        )
+        this.backgroundAlpha = backgroundAlpha.coerceIn(
+            OverlaySettings.MIN_BACKGROUND_ALPHA,
+            OverlaySettings.MAX_BACKGROUND_ALPHA,
+        )
+        this.borderWidthDp = borderWidthDp.coerceIn(
+            OverlaySettings.MIN_BORDER_WIDTH_DP,
+            OverlaySettings.MAX_BORDER_WIDTH_DP,
+        )
+
+        if (oldFontFamily != this.fontFamily || normalTypeface == Typeface.DEFAULT) {
+            updateTypefaces()
+        }
+        if (backgroundChanged) updateBackground()
+        if (handlesChanged) setHandlesVisible(showHandles)
+        if (textChanged) {
+            applyCurrentTextStyle(centerIfFollowing = true)
+        }
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (changedView === this && visibility == View.VISIBLE) {
+            post {
+                if (visibility == View.VISIBLE) {
+                    refreshForSizeChange()
+                }
+            }
+        }
+    }
+
+    private fun configureDragHandleBar() {
+        dragHandleBar.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragStartRawX = event.rawX
+                    dragStartRawY = event.rawY
+                    gestures.onMoveStart()
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    gestures.onMoveBy(
+                        (event.rawX - dragStartRawX).roundToInt(),
+                        (event.rawY - dragStartRawY).roundToInt(),
+                    )
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    gestures.onMoveEnd()
+                    true
+                }
+
+                else -> false
+            }
+        }
+
+        val pill = View(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(2).toFloat()
+                setColor(DRAG_HANDLE_COLOR)
+            }
+        }
+        dragHandleBar.addView(
+            pill,
+            LayoutParams(dp(44), dp(4), Gravity.CENTER),
+        )
+    }
+
+    private fun configureResizeGrip() {
+        resizeGrip.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    resizeStartRawX = event.rawX
+                    resizeStartRawY = event.rawY
+                    gestures.onResizeStart()
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    gestures.onResizeBy(
+                        (event.rawX - resizeStartRawX).roundToInt(),
+                        (event.rawY - resizeStartRawY).roundToInt(),
+                    )
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    gestures.onResizeEnd()
+                    true
+                }
+
+                else -> false
+            }
+        }
+    }
+
+    fun setHandlesVisible(visible: Boolean) {
+        handlesVisible = visible
+        val state = if (visible) View.VISIBLE else View.INVISIBLE
+        dragHandleBar.visibility = state
+        resizeGrip.visibility = state
+    }
+
+    private fun updateTypefaces() {
+        normalTypeface = Typeface.create(fontFamily, Typeface.NORMAL)
+        boldTypeface = Typeface.create(fontFamily, Typeface.BOLD)
+    }
+
+    private fun updateBackground() {
+        val alpha = (backgroundAlpha * 255f).roundToInt().coerceIn(0, 255)
+        val borderAlpha = (0.55f * 255f).roundToInt()
+        val borderPx = (borderWidthDp * resources.displayMetrics.density).roundToInt()
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(22).toFloat()
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            colors = intArrayOf(
+                Color.argb(alpha, BACKGROUND_TOP_RED, BACKGROUND_TOP_GREEN, BACKGROUND_TOP_BLUE),
+                Color.argb(alpha, BACKGROUND_BOTTOM_RED, BACKGROUND_BOTTOM_GREEN, BACKGROUND_BOTTOM_BLUE),
+            )
+            if (borderPx > 0) {
+                setStroke(
+                    borderPx,
+                    Color.argb(borderAlpha, BORDER_RED, BORDER_GREEN, BORDER_BLUE),
+                )
+            } else {
+                setStroke(0, Color.TRANSPARENT)
+            }
+        }
+    }
+
+    private fun applyCurrentTextStyle(centerIfFollowing: Boolean) {
+        val newFittedSize = computeFittedFontSizePx()
+        fittedFontSizePx = newFittedSize
+        adapter.notifyDataSetChanged()
+        if (centerIfFollowing && autoFollow && currentLineIndex in lines.indices) {
+            post {
+                if (autoFollow && currentLineIndex in lines.indices) {
+                    centerCurrent(smooth = false)
+                }
+            }
+        }
+    }
+
+    private fun refreshForSizeChange() {
+        if (currentLineIndex !in lines.indices) return
+        val oldSize = fittedFontSizePx
+        val newSize = computeFittedFontSizePx()
+        if (abs(newSize - oldSize) > 0.5f) {
+            fittedFontSizePx = newSize
+            adapter.notifyDataSetChanged()
+        }
+        if (autoFollow) {
+            post {
+                if (autoFollow && currentLineIndex in lines.indices) {
+                    centerCurrent(smooth = false)
+                }
+            }
+        }
+    }
+
+    private fun computeFittedFontSizePx(): Float {
+        val maxPx = spToPx(maxFontSizeSp)
+        val minPx = spToPx(OverlaySettings.MIN_AUTO_FONT_SIZE_SP)
+        val currentText = lines.getOrNull(currentLineIndex)?.text
+        if (currentText.isNullOrEmpty()) return maxPx
+
+        val itemWidth = recyclerViewItemWidth()
+        val availableHeight = recyclerViewAvailableHeight()
+        if (itemWidth <= 0 || availableHeight <= 0) {
+            return fittedFontSizePx.takeIf { it > 0f } ?: maxPx
+        }
+
+        var low = minPx.roundToInt().coerceAtLeast(1)
+        var high = maxPx.roundToInt().coerceAtLeast(low)
+        var best = low
+        while (low <= high) {
+            val middle = (low + high) ushr 1
+            val measuredHeight = measureItemHeight(currentText, middle.toFloat(), itemWidth)
+            if (measuredHeight <= availableHeight) {
+                best = middle
+                low = middle + 1
+            } else {
+                high = middle - 1
+            }
+        }
+        return best.toFloat()
+    }
+
+    /**
+     * Measures with a real TextView configured exactly like the list items.
+     * This is intentionally repeated for each candidate size: StaticLayout's
+     * font metrics can differ from TextView's on some OEM font stacks, which
+     * previously allowed the last line of a long subtitle to be clipped.
+     */
+    private fun measureItemHeight(text: String, textSizePx: Float, itemWidth: Int): Int {
+        if (itemWidth <= 0) return 0
+        measureTextView.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
+        measureTextView.typeface = boldTypeface
+        measureTextView.text = text
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(itemWidth, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        measureTextView.measure(widthSpec, heightSpec)
+        return measureTextView.measuredHeight
+    }
+
+    private fun recyclerViewItemWidth(): Int =
+        recyclerView.width - recyclerView.paddingLeft - recyclerView.paddingRight
+
+    private fun recyclerViewAvailableHeight(): Int =
+        recyclerView.height - recyclerView.paddingTop - recyclerView.paddingBottom
+
+    private fun centerCurrent(smooth: Boolean) {
+        val index = currentLineIndex
+        if (index !in lines.indices || !isShown) return
+
+        if (smooth) {
+            programmaticScroll = true
+            val scroller = object : LinearSmoothScroller(context) {
+                override fun calculateDtToFit(
+                    viewStart: Int,
+                    viewEnd: Int,
+                    boxStart: Int,
+                    boxEnd: Int,
+                    snapPreference: Int,
+                ): Int {
+                    return (boxStart + (boxEnd - boxStart) / 2) -
+                        (viewStart + (viewEnd - viewStart) / 2)
+                }
+            }
+            scroller.targetPosition = index
+            layoutManager.startSmoothScroll(scroller)
+        } else {
+            val itemHeight = measureItemHeight(
+                lines[index].text,
+                fittedFontSizePx,
+                recyclerViewItemWidth(),
+            )
+            val contentTop = recyclerView.paddingTop
+            val contentHeight = recyclerView.height - recyclerView.paddingTop - recyclerView.paddingBottom
+            val topOffset = contentTop + ((contentHeight - itemHeight) / 2).coerceAtLeast(0)
+            layoutManager.scrollToPositionWithOffset(index, topOffset)
+        }
+    }
+
+    private fun currentLineColor(): Int =
+        Color.argb(
+            (textAlpha * 255f).roundToInt().coerceIn(0, 255),
+            Color.red(textColor),
+            Color.green(textColor),
+            Color.blue(textColor),
+        )
+
+    private fun contextLineColor(): Int =
+        Color.argb(
+            (textAlpha * CONTEXT_ALPHA_FACTOR * 255f).roundToInt().coerceIn(0, 255),
+            Color.red(textColor),
+            Color.green(textColor),
+            Color.blue(textColor),
+        )
+
+    private inner class LyricAdapter : RecyclerView.Adapter<LyricViewHolder>() {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LyricViewHolder {
+            val textView = TextView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.MATCH_PARENT,
+                    RecyclerView.LayoutParams.WRAP_CONTENT,
+                )
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setIncludeFontPadding(false)
+                setLineSpacing(0f, LINE_SPACING_MULTIPLIER)
+                breakStrategy = Layout.BREAK_STRATEGY_SIMPLE
+                hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
+                setTextIsSelectable(false)
+                setPadding(itemHorizontalPadding, itemVerticalPadding, itemHorizontalPadding, itemVerticalPadding)
+            }
+            return LyricViewHolder(textView)
+        }
+
+        override fun onBindViewHolder(holder: LyricViewHolder, position: Int) {
+            val line = lines[position]
+            val isCurrent = position == currentLineIndex
+            val sizePx = fittedFontSizePx.takeIf { it > 0f } ?: spToPx(maxFontSizeSp)
+            holder.textView.text = line.text
+            holder.textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx)
+            holder.textView.typeface = if (isCurrent) boldTypeface else normalTypeface
+            holder.textView.setTextColor(
+                if (isCurrent) currentLineColor() else contextLineColor(),
+            )
+        }
+
+        override fun getItemCount(): Int = lines.size
+    }
+
+    private class LyricViewHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
+
+    private inner class ResizeGripView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = DRAG_HANDLE_COLOR
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            paint.strokeWidth = dp(2).toFloat()
+            val gap = dp(5).toFloat()
+            val inset = dp(1).toFloat()
+            for (i in 1..4) {
+                val offset = gap * i
+                canvas.drawLine(
+                    w - offset,
+                    h - inset,
+                    w - inset,
+                    h - offset,
+                    paint,
+                )
+            }
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).roundToInt()
+
+    private fun spToPx(value: Float): Float =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            value,
+            resources.displayMetrics,
+        )
+
+    companion object {
+        private const val AUTO_RETURN_DELAY_MS = 3_000L
+        private const val LINE_SPACING_MULTIPLIER = 1.15f
+        private const val CONTEXT_ALPHA_FACTOR = 0.55f
+
+        private const val BACKGROUND_TOP_RED = 0x7B
+        private const val BACKGROUND_TOP_GREEN = 0x5B
+        private const val BACKGROUND_TOP_BLUE = 0xB3
+        private const val BACKGROUND_BOTTOM_RED = 0x4B
+        private const val BACKGROUND_BOTTOM_GREEN = 0x2F
+        private const val BACKGROUND_BOTTOM_BLUE = 0x7A
+        private const val BORDER_RED = 0xE0
+        private const val BORDER_GREEN = 0xCD
+        private const val BORDER_BLUE = 0xFF
+
+        private val DRAG_HANDLE_COLOR = Color.argb(220, 0xF1, 0xA5, 0x5C)
+    }
+}

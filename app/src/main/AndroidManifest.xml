@@ -29,6 +29,9 @@
         <activity
             android:name=".PermissionsActivity"
             android:exported="false" />
+        <activity
+            android:name=".OverlaySettingsActivity"
+            android:exported="false" />
         <service
             android:name=".overlay.OverlayService"
             android:exported="false"

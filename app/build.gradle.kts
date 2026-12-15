@@ -19,8 +19,8 @@ android {
     applicationId = "io.github.orangecat624.lrchud"
     minSdk = 26
     targetSdk = 36
-    versionCode = 9
-    versionName = "0.9.0"
+    versionCode = 10
+    versionName = "0.10.0"
   }
 
   signingConfigs {
@@ -67,6 +67,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
+  implementation(libs.androidx.recyclerview)
 
   // Compose
   implementation(libs.androidx.compose.ui)
