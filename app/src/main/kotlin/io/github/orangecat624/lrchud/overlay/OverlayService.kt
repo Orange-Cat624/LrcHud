@@ -8,6 +8,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -45,6 +46,8 @@ class OverlayService : Service() {
     private var playbackSnapshot: DlsitePlaybackSnapshot? = null
     private var tracker: DlsiteSessionTracker? = null
     private var promotedToForeground = false
+    private var fontSizeSp = OverlaySettings.DEFAULT_FONT_SIZE_SP
+    private var clickThrough = false
 
     private val overlayTicker = object : Runnable {
         override fun run() {
@@ -60,10 +63,19 @@ class OverlayService : Service() {
         }
     }
 
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        mainHandler.post {
+            loadSettings()
+            applyAppearance()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         windowManager = getSystemService(WindowManager::class.java)
+        loadSettings()
+        OverlaySettings.registerListener(this, settingsListener)
         mainHandler.post(overlayTicker)
     }
 
@@ -89,6 +101,7 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
         document = loadedDocument
+        loadSettings()
 
         val currentTracker = tracker ?: DlsiteSessionTracker(this, mainHandler) { snapshot ->
             playbackSnapshot = snapshot
@@ -101,12 +114,14 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        applyAppearance()
 
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        OverlaySettings.unregisterListener(this, settingsListener)
         tracker?.stop()
         tracker = null
         overlayView?.let { view ->
@@ -170,7 +185,7 @@ class OverlayService : Service() {
 
         return TextView(this).apply {
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
             gravity = Gravity.CENTER
             maxLines = 4
             ellipsize = TextUtils.TruncateAt.END
@@ -188,15 +203,43 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            overlayWindowFlags(),
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = 0
-            y = (metrics.heightPixels * 0.72f).toInt()
+            val saved = OverlaySettings.savedPosition(this@OverlayService)
+            if (saved != null) {
+                x = saved.first
+                y = saved.second
+            } else {
+                x = 0
+                y = (metrics.heightPixels * 0.72f).toInt()
+            }
         }
+    }
+
+    private fun overlayWindowFlags(): Int {
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        return if (clickThrough) {
+            flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        } else {
+            flags
+        }
+    }
+
+    private fun loadSettings() {
+        fontSizeSp = OverlaySettings.fontSizeSp(this)
+        clickThrough = OverlaySettings.isClickThrough(this)
+    }
+
+    private fun applyAppearance() {
+        val view = overlayView ?: return
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
+        val params = overlayParams ?: return
+        params.flags = overlayWindowFlags()
+        runCatching { windowManager.updateViewLayout(view, params) }
     }
 
     private fun installDragHandler(
@@ -230,7 +273,10 @@ class OverlayService : Service() {
                     true
                 }
 
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    OverlaySettings.savePosition(this, params.x, params.y)
+                    true
+                }
                 else -> false
             }
         }

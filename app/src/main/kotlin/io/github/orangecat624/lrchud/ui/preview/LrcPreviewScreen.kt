@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +66,7 @@ import io.github.orangecat624.lrchud.media.hasNotificationAccess
 import io.github.orangecat624.lrchud.media.readMediaSessionProbe
 import io.github.orangecat624.lrchud.overlay.OverlayLrcStore
 import io.github.orangecat624.lrchud.overlay.OverlayService
+import io.github.orangecat624.lrchud.overlay.OverlaySettings
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
 import kotlinx.coroutines.CancellationException
@@ -73,6 +76,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private sealed interface LrcPreviewUiState {
     data object Empty : LrcPreviewUiState
@@ -335,6 +339,7 @@ private fun LrcLoadedContent(
 private fun OverlayControls(file: LoadedLrcFile) {
     val context = LocalContext.current
     var message by remember { mutableStateOf<String?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -383,13 +388,16 @@ private fun OverlayControls(file: LoadedLrcFile) {
             ) {
                 Text("显示悬浮字幕")
             }
-            OutlinedButton(
+            TextButton(
                 onClick = {
                     context.stopService(Intent(context, OverlayService::class.java))
                     message = "已停止悬浮字幕。"
                 },
             ) {
                 Text("停止")
+            }
+            TextButton(onClick = { showSettings = true }) {
+                Text("悬浮设置")
             }
         }
         message?.let { text ->
@@ -399,7 +407,68 @@ private fun OverlayControls(file: LoadedLrcFile) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (showSettings) {
+            OverlaySettingsDialog(onDismiss = { showSettings = false })
+        }
     }
+}
+
+@Composable
+private fun OverlaySettingsDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var fontSizeSp by remember { mutableStateOf(OverlaySettings.fontSizeSp(context)) }
+    var clickThrough by remember { mutableStateOf(OverlaySettings.isClickThrough(context)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("悬浮字幕设置") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("字号：${fontSizeSp.roundToInt()} sp")
+                Slider(
+                    value = fontSizeSp,
+                    onValueChange = { value ->
+                        val clamped = value.coerceIn(
+                            OverlaySettings.MIN_FONT_SIZE_SP,
+                            OverlaySettings.MAX_FONT_SIZE_SP,
+                        )
+                        fontSizeSp = clamped
+                        OverlaySettings.setFontSizeSp(context, clamped)
+                    },
+                    valueRange = OverlaySettings.MIN_FONT_SIZE_SP..OverlaySettings.MAX_FONT_SIZE_SP,
+                    steps = 15,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("点击穿透")
+                        Text(
+                            "开启后触摸会穿过字幕，只显示、不拦截操作；这时无法拖动悬浮窗。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = clickThrough,
+                        onCheckedChange = { checked ->
+                            clickThrough = checked
+                            OverlaySettings.setClickThrough(context, checked)
+                        },
+                    )
+                }
+                Text(
+                    "悬浮窗位置会自动记住。设置会在悬浮字幕运行时立即生效，也可以在下次启动时生效。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("完成") }
+        },
+    )
 }
 
 private fun startOverlayService(context: Context, file: LoadedLrcFile) {
