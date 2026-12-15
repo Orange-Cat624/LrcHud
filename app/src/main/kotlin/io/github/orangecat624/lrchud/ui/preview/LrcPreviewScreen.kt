@@ -3,9 +3,14 @@
 
 package io.github.orangecat624.lrchud.ui.preview
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.session.PlaybackState
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +52,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import io.github.orangecat624.lrchud.ProbeActivity
 import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LrcDocument
@@ -54,7 +60,10 @@ import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
 import io.github.orangecat624.lrchud.lrc.loadLrcFile
 import io.github.orangecat624.lrchud.media.MediaSessionProbeState
+import io.github.orangecat624.lrchud.media.hasNotificationAccess
 import io.github.orangecat624.lrchud.media.readMediaSessionProbe
+import io.github.orangecat624.lrchud.overlay.OverlayLrcStore
+import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
 import kotlinx.coroutines.CancellationException
@@ -296,13 +305,10 @@ private fun LrcLoadedContent(
                 LiveSyncPanel(
                     state = mediaState,
                     syncedLine = syncedLine,
-                    onOpenNotificationSettings = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
-                        )
-                    },
+                    onOpenNotificationSettings = { openNotificationAccessSettings(context) },
                 )
             }
+            OverlayControls(file = file)
         }
 
         HorizontalDivider()
@@ -322,6 +328,102 @@ private fun LrcLoadedContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OverlayControls(file: LoadedLrcFile) {
+    val context = LocalContext.current
+    var message by remember { mutableStateOf<String?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        startOverlayService(context, file)
+        message = if (granted) {
+            "悬浮字幕已启动。"
+        } else {
+            "悬浮字幕已启动；未允许通知，可在幕读中停止。"
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = {
+                    when {
+                        !Settings.canDrawOverlays(context) -> {
+                            message = "请先允许“显示在其他应用上层”。"
+                            openOverlaySettings(context)
+                        }
+
+                        !hasNotificationAccess(context) -> {
+                            message = "请先开启通知使用权。"
+                            openNotificationAccessSettings(context)
+                        }
+
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED -> {
+                            notificationPermissionLauncher.launch(
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            )
+                        }
+
+                        else -> {
+                            startOverlayService(context, file)
+                            message = "悬浮字幕已启动。"
+                        }
+                    }
+                },
+            ) {
+                Text("显示悬浮字幕")
+            }
+            OutlinedButton(
+                onClick = {
+                    context.stopService(Intent(context, OverlayService::class.java))
+                    message = "已停止悬浮字幕。"
+                },
+            ) {
+                Text("停止")
+            }
+        }
+        message?.let { text ->
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun startOverlayService(context: Context, file: LoadedLrcFile) {
+    OverlayLrcStore.save(context, file)
+    ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+}
+
+private fun openOverlaySettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:${context.packageName}"),
+    )
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+        }
+    }
+}
+
+private fun openNotificationAccessSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 }
 

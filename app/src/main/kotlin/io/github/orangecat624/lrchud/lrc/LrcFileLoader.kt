@@ -14,6 +14,7 @@ import java.io.InputStream
 data class LoadedLrcFile(
     val fileName: String,
     val charsetName: String,
+    val sourceText: String,
     val document: LrcDocument,
 )
 
@@ -51,6 +52,7 @@ fun loadLrcFile(context: Context, uri: Uri): LoadedLrcFile {
     return LoadedLrcFile(
         fileName = fileName,
         charsetName = decoded.charsetName,
+        sourceText = decoded.text,
         document = document,
     )
 }

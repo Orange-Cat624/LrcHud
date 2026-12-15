@@ -107,7 +107,7 @@ fun readMediaSessionProbe(context: Context): MediaSessionProbeState {
     )
 }
 
-private fun dlsiteSessionPriority(state: Int?): Int = when (state) {
+internal fun dlsiteSessionPriority(state: Int?): Int = when (state) {
     PlaybackState.STATE_PLAYING -> 5
     PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING -> 4
     PlaybackState.STATE_PAUSED -> 3
