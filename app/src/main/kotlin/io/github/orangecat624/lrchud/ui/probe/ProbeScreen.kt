@@ -21,6 +21,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +42,10 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProbeScreen(modifier: Modifier = Modifier) {
+fun ProbeScreen(
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     var probeState by remember { mutableStateOf(MediaSessionProbeState()) }
 
@@ -55,7 +59,16 @@ fun ProbeScreen(modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(title = { Text("幕读 · 会话连接测试") })
+            TopAppBar(
+                title = { Text("幕读 · 会话连接测试") },
+                navigationIcon = {
+                    if (onBack != null) {
+                        TextButton(onClick = onBack) {
+                            Text("返回")
+                        }
+                    }
+                },
+            )
         },
     ) { innerPadding ->
         Column(

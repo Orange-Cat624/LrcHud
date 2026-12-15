@@ -15,14 +15,15 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 
 普通第三方应用在用户授予“通知使用权”后，也可以通过 `MediaSessionManager` 读取这些信息。暂停时位置停止、恢复后继续播放，这些状态变化也已经在应用内验证。详见 [docs/feasibility.md](docs/feasibility.md)。
 
-当前 0.1.0 版本是一个“会话连接测试”页面。代码库中已经加入了 LRC 解析器和单元测试，但还没有接入界面和悬浮字幕。LRC 解析的支持范围见 [docs/lrc-format.md](docs/lrc-format.md)。
+当前 0.2.0 版本可以选择手机里的 LRC 文件，预览解析后的时间轴和字幕。原来的“会话连接测试”页面保留在右上角。悬浮字幕和同步功能还没有实现。LRC 解析的支持范围见 [docs/lrc-format.md](docs/lrc-format.md)。
 
 ## 目标功能
 
 - [x] 确认 DLsite Sound 公开 MediaSession（通过开发者调试通道）
 - [x] 普通应用通过通知使用权读取 DLsite Sound 会话
 - [x] LRC 解析器（时间戳、元数据、BOM、换行）
-- [ ] 从手机导入 LRC 文件（含文件编码识别）
+- [x] 从手机导入 LRC 文件（含文件编码识别）
+- [x] LRC 字幕预览
 - [ ] 悬浮字幕窗口（可拖动、可调字号、点击穿透）
 - [ ] 根据播放状态和位置自动切换字幕
 - [ ] 正确处理暂停、继续、拖动进度和倍速变化
@@ -54,7 +55,7 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 .\gradlew.bat testDebugUnitTest
 ```
 
-当前测试覆盖时间戳、多时间戳、小数位数、元数据、offset、BOM、不同换行符、无效行和排序稳定性。
+当前测试覆盖时间戳、多时间戳、小数位数、元数据、offset、BOM、不同换行符、无效行、排序稳定性，以及 UTF-8、UTF-16、GB18030、Shift_JIS 的解码。
 
 ## 安装到手机
 
@@ -64,25 +65,39 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 ## 当前版本的使用方法
 
+### 预览 LRC 字幕
+
 1. 打开“幕读”。
+2. 点击“选择 LRC 文件”，在系统文件选择器中选择一个 `.lrc` 文件。
+3. 查看解析后的时间轴和字幕。列表上方会显示识别到的文件编码和字幕行数。
+
+在部分手机的系统文件选择器里，“打开”按钮只是用其他应用预览文件；需要勾选文件后点“完成”才会交给幕读。
+
+### 连接测试
+
+1. 点击右上角的“连接测试”。
 2. 点击“打开通知使用权设置”，在系统设置里找到“幕读”并打开开关。
-3. 打开 DLsite Sound 并播放一段音频。
-4. 切回“幕读”，观察是否出现 DLsite Sound 的播放状态和位置。
+3. 打开 DLsite Sound 并播放一段音频，再切回“幕读”，观察是否出现播放状态和位置。
 
 ## 权限与隐私
 
 - 应用没有申请 `INTERNET` 权限。
 - “通知使用权”用于通过 `MediaSessionManager` 读取媒体会话。应用不读取通知内容。
 - 应用不会修改 DLsite Sound，也不会读取它的私有数据。
+- 应用通过 Android 的系统文件选择器读取 LRC 文件，只能访问用户主动选择的文件。
 
 ## 已知限制
 
 - 自动同步依赖 DLsite Sound 继续公开 MediaSession。它更新版本后，这一行为可能变化。
 - LRC 文件由用户自行提供。仓库中不包含任何音频、字幕或用户数据。
-- LRC 解析器目前只处理已经解码的文本；GBK、Shift_JIS 等文件编码的自动识别会在文件导入界面实现。
 - LRC 的 `offset` 标签会被解析并保存，但暂时不会自动应用到时间轴；具体应用方式会在同步引擎中实现。
+- 文件编码识别在导入时自动进行；极短或极少见的编码文件可能识别失败。
 - 目前仅在一台设备和一个 DLsite Sound 版本上验证过。
 - 请只处理你合法拥有的音频和字幕，不要在仓库中提交受版权保护的内容。
+
+## 第三方组件
+
+- [juniversalchardet](https://github.com/albfernandez/juniversalchardet) 2.5.2：用于 GBK、Shift_JIS 等文件编码的检测。它采用 MPL-1.1、GPL-3.0、LGPL-3.0 三选一许可；本项目按 GPL-3.0 使用。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 开源协议
 

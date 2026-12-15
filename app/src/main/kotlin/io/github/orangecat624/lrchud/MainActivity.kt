@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import io.github.orangecat624.lrchud.ui.probe.ProbeScreen
+import io.github.orangecat624.lrchud.ui.preview.LrcPreviewScreen
 import io.github.orangecat624.lrchud.ui.theme.LrcHudTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     setContent {
       LrcHudTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-          ProbeScreen()
+          LrcPreviewScreen()
         }
       }
     }

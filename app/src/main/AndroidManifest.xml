@@ -17,6 +17,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ProbeActivity"
+            android:exported="false" />
         <service
             android:name=".media.LrcNotificationListener"
             android:exported="true"

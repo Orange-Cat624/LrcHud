@@ -1,6 +1,6 @@
 # LRC 解析说明
 
-解析器位于 `app/src/main/kotlin/io/github/orangecat624/lrchud/lrc/LrcParser.kt`，接收已经解码好的文本，输出按时间排序的 `LrcDocument`。
+解析器位于 `app/src/main/kotlin/io/github/orangecat624/lrchud/lrc/LrcParser.kt`，接收已经解码好的文本，输出按时间排序的 `LrcDocument`。文件读取和编码识别位于同一个 `lrc` 包中。
 
 ## 支持的时间格式
 
@@ -56,9 +56,21 @@
 - 无法解析的时间标签
 - 没有任何时间标签的行
 
+## 文件导入与编码
+
+文件通过 Android 的系统文件选择器读取，只读取用户主动选择的文件，不需要存储权限。单个 LRC 文件最大支持 2 MB；没有有效时间轴的文件会显示错误提示。
+
+解码顺序如下：
+
+1. 检测并去掉 UTF-8 BOM，按 UTF-8 解码。
+2. 检测 UTF-16 LE / BE BOM 并按对应编码解码。
+3. 没有 BOM 时，先按严格 UTF-8 解码。
+4. 严格 UTF-8 失败时，使用 [juniversalchardet](https://github.com/albfernandez/juniversalchardet) 检测 GB18030、Shift_JIS 等常见编码，再按检测结果解码。
+
+预览页面会显示本次识别到的编码名称。文件名由系统文件选择器提供。
+
 ## 尚未支持
 
-- 从字节流自动识别 GBK、Shift_JIS 等文件编码（属于文件导入层）
 - 增强 LRC 的逐字时间标签，例如 `<00:01.00>`
 - 翻译对、罗马音等多轨字幕
 - 压缩的 LRC 文件
