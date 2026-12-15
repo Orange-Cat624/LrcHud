@@ -15,13 +15,14 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 
 普通第三方应用在用户授予“通知使用权”后，也可以通过 `MediaSessionManager` 读取这些信息。暂停时位置停止、恢复后继续播放，这些状态变化也已经在应用内验证。详见 [docs/feasibility.md](docs/feasibility.md)。
 
-当前 0.1.0 版本是一个“会话连接测试”页面。LRC 解析、悬浮字幕和真正的同步功能还没有实现。
+当前 0.1.0 版本是一个“会话连接测试”页面。代码库中已经加入了 LRC 解析器和单元测试，但还没有接入界面和悬浮字幕。LRC 解析的支持范围见 [docs/lrc-format.md](docs/lrc-format.md)。
 
 ## 目标功能
 
 - [x] 确认 DLsite Sound 公开 MediaSession（通过开发者调试通道）
 - [x] 普通应用通过通知使用权读取 DLsite Sound 会话
-- [ ] 导入并解析 LRC 字幕文件
+- [x] LRC 解析器（时间戳、元数据、BOM、换行）
+- [ ] 从手机导入 LRC 文件（含文件编码识别）
 - [ ] 悬浮字幕窗口（可拖动、可调字号、点击穿透）
 - [ ] 根据播放状态和位置自动切换字幕
 - [ ] 正确处理暂停、继续、拖动进度和倍速变化
@@ -44,6 +45,16 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 生成的 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
 也可以直接用 Android Studio 打开仓库并运行。`local.properties` 由本机生成，不提交到 Git。
+
+> Windows 上请把项目放在纯英文路径下（例如 `D:\LrcHud`）。工程位于中文路径时，Android 的 JVM 单元测试可能无法加载测试类。
+
+## 运行测试
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
+
+当前测试覆盖时间戳、多时间戳、小数位数、元数据、offset、BOM、不同换行符、无效行和排序稳定性。
 
 ## 安装到手机
 
@@ -68,6 +79,8 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 - 自动同步依赖 DLsite Sound 继续公开 MediaSession。它更新版本后，这一行为可能变化。
 - LRC 文件由用户自行提供。仓库中不包含任何音频、字幕或用户数据。
+- LRC 解析器目前只处理已经解码的文本；GBK、Shift_JIS 等文件编码的自动识别会在文件导入界面实现。
+- LRC 的 `offset` 标签会被解析并保存，但暂时不会自动应用到时间轴；具体应用方式会在同步引擎中实现。
 - 目前仅在一台设备和一个 DLsite Sound 版本上验证过。
 - 请只处理你合法拥有的音频和字幕，不要在仓库中提交受版权保护的内容。
 
