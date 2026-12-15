@@ -24,7 +24,8 @@
 - 权限与后台运行页面：检查悬浮窗、通知使用权、通知权限和电池优化，并可跳转到对应系统设置；
 - 通知使用权被撤销后隐藏悬浮窗，恢复后自动重建 MediaSession 会话监听；
 - 屏幕旋转适配：每秒检查显示尺寸，按比例调整悬浮窗位置、限制在屏幕内并更新文本最大宽度；
-- 更换 LRC 时自动通知运行中的悬浮服务重新加载字幕文件。
+- 更换 LRC 时自动通知运行中的悬浮服务重新加载字幕文件；
+- 发布签名配置与正式签名的 release APK 构建。
 
 ## 最近真机验证
 
@@ -58,6 +59,8 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 ```
 
 - 当前 46 个 JVM 单元测试通过（新增 6 个悬浮窗几何测试）；
+- `assembleRelease` 构建成功；`apksigner` 验证通过，证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`；
+- 当前手机安装的是 debug 0.9.0；release APK 已生成但尚未替换安装；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
 - 应用没有申请 `INTERNET` 权限。
 
@@ -67,14 +70,14 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 
 - 长时间运行稳定性，尤其是进程被系统终止后的恢复；
 - 分屏、自由窗口和复杂多窗口场景；
-- 发布签名、正式版 APK 和 GitHub Release。
+- GitHub Release 发布，以及把手机切换为正式签名版本。
 
 下一步建议按这个顺序做：
 
-1. 继续评估进程被系统终止后的恢复方案；
-2. 处理分屏和多窗口场景；
-3. 准备发布签名和安装包；
-4. 最后再做界面美化。
+1. 最后做界面美化；
+2. 将手机切换到正式签名版本并重新授予权限；
+3. 发布 GitHub Release；
+4. 继续处理进程恢复、分屏等已知限制。
 
 ## 注意
 
@@ -82,4 +85,11 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 测试用字幕请放在被 Git 忽略的目录或手机临时目录，测试后清理；
 - 用户手机上的 ASMR 文件位置和内容不应写入仓库或公开日志；
 - 测试期间如果临时修改了系统权限或电池优化白名单，结束后要恢复；
+- 发布签名材料位于工程外的 `D:\LrcHud-keys`：
+  - 密钥库：`lrchud-release.jks`
+  - 密码备份：`CREDENTIALS.txt`
+  - 一键备份压缩包：`lrchud-signing-backup.zip`
+  - 已复制的 0.9.0 正式包：`lrchud-0.9.0-release.apk`
+  - Gradle 本地签名配置：工程根目录的 `keystore.properties`（已被 Git 忽略）
+  - 这些文件不能提交到仓库，也不能丢失；丢失后将无法给已发布的 APK 做同签名升级。
 - 如果会话被自动压缩，代码、文档和 Git 提交仍然是可靠记录，不要依赖聊天记忆恢复细节。

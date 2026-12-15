@@ -55,6 +55,14 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 
 生成的 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
+正式签名的发布构建需要本机的 `keystore.properties`，生成方式见 [docs/releasing.md](docs/releasing.md)。准备好签名材料后运行：
+
+```powershell
+.\gradlew.bat assembleRelease
+```
+
+输出位于 `app/build/outputs/apk/release/app-release.apk`；没有本地签名配置时会生成未签名的 APK。
+
 也可以直接用 Android Studio 打开仓库并运行。`local.properties` 由本机生成，不提交到 Git。
 
 > Windows 上请把项目放在纯英文路径下（例如 `D:\LrcHud`）。工程位于中文路径时，Android 的 JVM 单元测试可能无法加载测试类。
