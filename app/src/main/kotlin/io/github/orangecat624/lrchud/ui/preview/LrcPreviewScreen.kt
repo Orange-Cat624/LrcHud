@@ -4,9 +4,12 @@
 package io.github.orangecat624.lrchud.ui.preview
 
 import android.content.Intent
+import android.media.session.PlaybackState
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,12 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -43,11 +49,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.orangecat624.lrchud.ProbeActivity
 import io.github.orangecat624.lrchud.lrc.LrcLoadException
+import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
 import io.github.orangecat624.lrchud.lrc.loadLrcFile
+import io.github.orangecat624.lrchud.media.MediaSessionProbeState
+import io.github.orangecat624.lrchud.media.readMediaSessionProbe
+import io.github.orangecat624.lrchud.sync.LrcSynchronizer
+import io.github.orangecat624.lrchud.sync.SyncedLrcLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Locale
@@ -223,6 +236,28 @@ private fun LrcLoadedContent(
     file: LoadedLrcFile,
     onPickFile: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var liveSyncEnabled by rememberSaveable { mutableStateOf(false) }
+    var mediaState by remember { mutableStateOf<MediaSessionProbeState?>(null) }
+
+    LaunchedEffect(liveSyncEnabled) {
+        if (!liveSyncEnabled) {
+            mediaState = null
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            mediaState = withContext(Dispatchers.IO) {
+                readMediaSessionProbe(context)
+            }
+            delay(LIVE_SYNC_POLL_INTERVAL_MS)
+        }
+    }
+
+    val syncedLine = currentSyncedLine(mediaState, file.document)
+    val highlightedIndex = syncedLine
+        ?.takeIf { it.line.text.isNotEmpty() }
+        ?.lineIndex
+
     Column(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -237,12 +272,36 @@ private fun LrcLoadedContent(
             )
             Text(
                 text = "编码：${file.charsetName} · 共 ${file.document.lines.size} 行 · " +
-                    "LRC 偏移：${file.document.offsetMs} ms（暂未应用）",
+                    "LRC 偏移：${file.document.offsetMs} ms",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onPickFile) {
-                Text("更换 LRC 文件")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = onPickFile) {
+                    Text("更换 LRC 文件")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("实时同步", style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = liveSyncEnabled,
+                        onCheckedChange = { liveSyncEnabled = it },
+                    )
+                }
+            }
+            if (liveSyncEnabled) {
+                LiveSyncPanel(
+                    state = mediaState,
+                    syncedLine = syncedLine,
+                    onOpenNotificationSettings = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                        )
+                    },
+                )
             }
         }
 
@@ -254,7 +313,10 @@ private fun LrcLoadedContent(
                 .weight(1f),
         ) {
             itemsIndexed(file.document.lines) { index, line ->
-                LrcLineRow(line)
+                LrcLineRow(
+                    line = line,
+                    highlighted = index == highlightedIndex,
+                )
                 if (index != file.document.lines.lastIndex) {
                     HorizontalDivider()
                 }
@@ -264,10 +326,139 @@ private fun LrcLoadedContent(
 }
 
 @Composable
-private fun LrcLineRow(line: LrcLine) {
+private fun LiveSyncPanel(
+    state: MediaSessionProbeState?,
+    syncedLine: SyncedLrcLine?,
+    onOpenNotificationSettings: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "当前字幕",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            when {
+                state == null -> {
+                    Text(
+                        text = "正在读取 DLsite Sound…",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                !state.notificationAccessGranted -> {
+                    Text(
+                        text = "需要开启通知使用权，才能读取播放进度。",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(onClick = onOpenNotificationSettings) {
+                        Text("打开通知使用权设置")
+                    }
+                }
+
+                state.error != null -> {
+                    Text(
+                        text = "读取失败：${state.error}",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                !state.hasDlsiteSession -> {
+                    Text(
+                        text = "等待在 DLsite Sound 中播放音频…",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                state.playbackState == null ||
+                    state.playbackState == PlaybackState.STATE_NONE ||
+                    state.playbackState == PlaybackState.STATE_STOPPED -> {
+                    Text(
+                        text = "DLsite Sound 当前没有播放。",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                else -> {
+                    val lineText = syncedLine?.line?.text
+                    when {
+                        lineText == null -> {
+                            Text(
+                                text = "尚未到第一句字幕",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+
+                        lineText.isEmpty() -> {
+                            Text(
+                                text = "（当前没有字幕）",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        else -> {
+                            Text(
+                                text = lineText,
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                        }
+                    }
+
+                    val positionMs = state.estimatedPositionMs
+                    Text(
+                        text = buildString {
+                            append(playbackStateLabel(state.playbackState))
+                            if (positionMs != null) {
+                                append(" · ")
+                                append(formatTimestamp(positionMs))
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun currentSyncedLine(
+    state: MediaSessionProbeState?,
+    document: LrcDocument,
+): SyncedLrcLine? {
+    if (state == null) return null
+    if (!state.notificationAccessGranted || state.error != null) return null
+    if (!state.hasDlsiteSession) return null
+
+    val playbackState = state.playbackState ?: return null
+    if (playbackState == PlaybackState.STATE_NONE || playbackState == PlaybackState.STATE_STOPPED) {
+        return null
+    }
+    val positionMs = state.estimatedPositionMs ?: return null
+
+    return LrcSynchronizer.currentLine(document, positionMs)
+}
+
+@Composable
+private fun LrcLineRow(
+    line: LrcLine,
+    highlighted: Boolean,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                if (highlighted) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                } else {
+                    Color.Transparent
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -291,6 +482,19 @@ private fun LrcLineRow(line: LrcLine) {
     }
 }
 
+private fun playbackStateLabel(state: Int?): String = when (state) {
+    PlaybackState.STATE_PLAYING -> "播放中"
+    PlaybackState.STATE_PAUSED -> "已暂停"
+    PlaybackState.STATE_STOPPED -> "已停止"
+    PlaybackState.STATE_BUFFERING -> "缓冲中"
+    PlaybackState.STATE_CONNECTING -> "连接中"
+    PlaybackState.STATE_FAST_FORWARDING -> "快进中"
+    PlaybackState.STATE_REWINDING -> "快退中"
+    PlaybackState.STATE_ERROR -> "出错"
+    PlaybackState.STATE_NONE, null -> "无状态"
+    else -> "其他状态（$state）"
+}
+
 private fun formatTimestamp(timeMs: Long): String {
     val value = timeMs.coerceAtLeast(0L)
     val minutes = value / 60_000L
@@ -298,3 +502,5 @@ private fun formatTimestamp(timeMs: Long): String {
     val millis = value % 1_000L
     return String.format(Locale.US, "[%02d:%02d.%03d]", minutes, seconds, millis)
 }
+
+private const val LIVE_SYNC_POLL_INTERVAL_MS = 100L
