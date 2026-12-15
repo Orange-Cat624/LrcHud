@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.orangecat624.lrchud.ProbeActivity
+import io.github.orangecat624.lrchud.PermissionsActivity
 import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
@@ -144,6 +145,13 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
             TopAppBar(
                 title = { Text("幕读 · 字幕") },
                 actions = {
+                    TextButton(
+                        onClick = {
+                            context.startActivity(Intent(context, PermissionsActivity::class.java))
+                        },
+                    ) {
+                        Text("权限")
+                    }
                     TextButton(
                         onClick = {
                             context.startActivity(Intent(context, ProbeActivity::class.java))
