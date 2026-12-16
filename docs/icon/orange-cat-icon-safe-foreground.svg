@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024" role="img" aria-labelledby="title desc">
   <title id="title">橘猫听歌入睡 · 幕读应用图标（自适应安全区版）</title>
-  <desc id="desc">保留用户原图的橘猫、青绿色耳机、暖色背景与同心唱片纹；去掉超出安全区的 Zzz 和音符，将主体等比缩入安全圆。</desc>
+  <desc id="desc">保留用户原图的橘猫、青绿色耳机、暖色背景与同心唱片纹；去掉 Zzz、音符和悬浮的耳机线，将主体等比缩入安全圆。</desc>
 <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#FFFCF4"/>
@@ -25,7 +25,7 @@
       <stop offset="1" stop-color="#F2A93B"/>
     </linearGradient>
   </defs>
-<g id="icon-art" transform="translate(54 54) scale(0.064453125000000) translate(-512 -512)">
+<g id="icon-art" transform="translate(54 54) scale(0.067382812500000) translate(-512 -512)">
 
   <g>
     <!-- 背景：奶油色渐变 + 暖色光晕 -->
@@ -36,13 +36,6 @@
       <circle cx="512" cy="522" r="428" stroke-width="4" opacity="0.30"/>
       <circle cx="512" cy="522" r="466" stroke-width="8" stroke-linecap="round" stroke-dasharray="0.01 53.2257" opacity="0.44"/>
     </g>
-
-    <!-- 睡眠符号 Zzz：直立 Z 字，边长按 Fibonacci 数 34 / 55 / 89 递增 -->
-
-    <!-- 音符 -->
-
-    <!-- 耳机线：从耳罩垂落后卷成 Fibonacci 黄金螺旋（每 1/4 圈半径 ÷ φ） -->
-    <path d="M 180 698 C 180 800 242 800 242 880 A 88.00 88.00 0 0 0 330.00 968.00 A 54.39 54.39 0 0 0 384.39 913.61 A 33.61 33.61 0 0 0 350.77 880.00 A 20.77 20.77 0 0 0 330.00 900.77 A 12.84 12.84 0 0 0 342.84 913.61 A 7.93 7.93 0 0 0 350.77 905.68 A 4.90 4.90 0 0 0 345.87 900.77" fill="none" stroke="#3A2A22" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
 
     <!-- 头带：圆弧圆心 (512, 522)，半径 356 -->
     <path d="M 166.57 435.88 A 356 356 0 0 1 857.43 435.88" fill="none" stroke="#3A2A22" stroke-width="76" stroke-linecap="round"/>
