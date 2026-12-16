@@ -48,6 +48,7 @@ import kotlinx.coroutines.isActive
 private data class PermissionStatus(
     val overlay: Boolean,
     val notificationAccess: Boolean,
+    val lockScreenDisplay: LockScreenDisplayState,
     val notifications: Boolean,
     val batteryUnrestricted: Boolean,
 )
@@ -97,7 +98,7 @@ fun PermissionsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "前两项是使用悬浮字幕所需的权限；通知和电池优化是可选项，但建议开启。",
+                "前两项是使用悬浮字幕所需的权限；通知权限和电池优化建议开启。锁屏时幕读会用通知显示当前歌词，因此还需要在系统通知设置里打开“锁屏通知”，并开启 vivo/iQOO 的“锁屏显示”权限。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -122,15 +123,36 @@ fun PermissionsScreen(
                 onAction = { openNotificationAccessSettings(context) },
             )
 
+            if (status.lockScreenDisplay != LockScreenDisplayState.UNSUPPORTED) {
+                PermissionCard(
+                    title = "锁屏显示",
+                    description = "用于让幕读的锁屏歌词通知显示在锁屏上。vivo/iQOO 会把这项权限和“悬浮窗”分开管理，需要在这里单独开启；还需要在下方“通知与锁屏歌词”中打开系统的“锁屏通知”。",
+                    enabled = status.lockScreenDisplay == LockScreenDisplayState.ENABLED,
+                    enabledLabel = "已开启",
+                    disabledLabel = if (status.lockScreenDisplay == LockScreenDisplayState.UNKNOWN) {
+                        "无法读取"
+                    } else {
+                        "未开启"
+                    },
+                    actionLabel = "去开启",
+                    onAction = { openLockScreenDisplaySettings(context) },
+                )
+            }
+
             PermissionCard(
-                title = "通知权限",
-                description = "用于在通知栏显示悬浮字幕的运行通知和“停止”按钮。即使没有通知权限，悬浮字幕仍可以使用。",
+                title = "通知与锁屏歌词",
+                description = "用于显示悬浮字幕运行通知和锁屏歌词。请在系统通知设置中允许通知，并打开“锁屏通知”和“显示锁屏通知详情”。",
                 enabled = status.notifications,
                 enabledLabel = "已开启",
                 disabledLabel = "未开启",
-                actionLabel = if (notificationRequestAttempted) "打开通知设置" else "去允许",
+                actionLabel = when {
+                    status.notifications -> "通知设置"
+                    notificationRequestAttempted -> "打开通知设置"
+                    else -> "去允许"
+                },
+                showAction = true,
                 onAction = {
-                    if (notificationRequestAttempted) {
+                    if (status.notifications || notificationRequestAttempted) {
                         openAppNotificationSettings(context)
                     } else {
                         notificationRequestAttempted = true
@@ -155,7 +177,7 @@ fun PermissionsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "部分系统（例如 OriginOS）还有“后台高耗电”“自启动”或“锁屏清理”设置。可以在应用信息中检查并允许幕读在后台运行。",
+                        "部分系统（例如 OriginOS）还有“后台高耗电”“自启动”“后台弹出界面”或“锁屏清理”设置。可以在应用信息或权限管理中检查并允许幕读在后台运行。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -176,6 +198,7 @@ private fun PermissionCard(
     enabledLabel: String,
     disabledLabel: String,
     actionLabel: String,
+    showAction: Boolean = !enabled,
     onAction: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -204,7 +227,7 @@ private fun PermissionCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (!enabled) {
+            if (showAction) {
                 OutlinedButton(onClick = onAction) {
                     Text(actionLabel)
                 }
@@ -223,6 +246,7 @@ private fun readPermissionStatus(context: Context): PermissionStatus {
     return PermissionStatus(
         overlay = Settings.canDrawOverlays(context),
         notificationAccess = hasNotificationAccess(context),
+        lockScreenDisplay = readLockScreenDisplayState(context),
         notifications = notifications,
         batteryUnrestricted = powerManager?.isIgnoringBatteryOptimizations(context.packageName) == true,
     )
@@ -240,6 +264,25 @@ private fun openOverlayPermissionSettings(context: Context) {
 
 private fun openNotificationAccessSettings(context: Context) {
     launchSettings(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+}
+
+private fun openLockScreenDisplaySettings(context: Context) {
+    val vivoIntent = Intent("permission.intent.action.softPermissionDetail").apply {
+        setPackage("com.vivo.permissionmanager")
+        addCategory(Intent.CATEGORY_DEFAULT)
+        putExtra("packagename", context.packageName)
+    }
+    if (launchSettings(context, vivoIntent)) return
+
+    val explicitIntent = Intent("secure.intent.action.softPermissionDetail").apply {
+        setClassName(
+            "com.vivo.permissionmanager",
+            "com.vivo.permissionmanager.activity.SoftPermissionDetailActivity",
+        )
+        putExtra("packagename", context.packageName)
+    }
+    if (launchSettings(context, explicitIntent)) return
+    openAppDetailsSettings(context)
 }
 
 private fun openAppNotificationSettings(context: Context) {

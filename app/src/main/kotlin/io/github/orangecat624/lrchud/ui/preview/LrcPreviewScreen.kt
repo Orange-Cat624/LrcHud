@@ -82,6 +82,8 @@ import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
 import io.github.orangecat624.lrchud.ui.components.CatMotif
+import io.github.orangecat624.lrchud.ui.permissions.LockScreenDisplayState
+import io.github.orangecat624.lrchud.ui.permissions.readLockScreenDisplayState
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialDialog
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialPreferences
 import kotlinx.coroutines.CancellationException
@@ -592,6 +594,16 @@ private fun OverlayControls(file: LoadedLrcFile) {
 private fun startOverlayService(context: Context, file: LoadedLrcFile) {
     OverlayLrcStore.save(context, file)
     ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+    val lockScreenState = readLockScreenDisplayState(context)
+    if (lockScreenState == LockScreenDisplayState.DISABLED ||
+        lockScreenState == LockScreenDisplayState.UNKNOWN
+    ) {
+        Toast.makeText(
+            context,
+            "要在锁屏上看到歌词，请到“权限”页检查“锁屏显示”和“通知设置”。",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
 }
 
 private fun openOverlaySettings(context: Context) {
