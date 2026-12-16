@@ -635,7 +635,17 @@ class OverlayService : Service() {
         if (view.visibility != View.VISIBLE) {
             view.visibility = View.VISIBLE
         }
-        view.setCurrentLine(overlayLineIndex)
+        val nextLine = currentDocument.lines.getOrNull(syncedLine.lineIndex + 1)
+        val nextLineInMs = if (nextLine != null && nextLine.text.isNotEmpty()) {
+            (nextLine.timeMs - (positionMs + currentDocument.offsetMs)).coerceAtLeast(0L)
+        } else {
+            null
+        }
+        view.setCurrentLine(
+            index = overlayLineIndex,
+            isPlaying = snapshot.state == PlaybackState.STATE_PLAYING,
+            nextLineInMs = nextLineInMs,
+        )
         syncLyricNotification()
     }
 

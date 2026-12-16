@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".debug.SmoothScrollPreviewActivity"
+            android:exported="true"
+            android:label="歌词滚动调试预览"
+            android:theme="@style/Theme.LrcHud" />
+    </application>
+</manifest>

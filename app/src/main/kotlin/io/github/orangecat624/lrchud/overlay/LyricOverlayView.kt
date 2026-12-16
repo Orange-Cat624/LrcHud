@@ -59,7 +59,9 @@ class LyricOverlayView(
     private var lines: List<LrcLine> = emptyList()
     private var currentLineIndex = -1
     private var autoFollow = true
-    private var programmaticScroll = false
+    private var autoScrollTargetIndex = RecyclerView.NO_POSITION
+    private var playbackIsPlaying = false
+    private var nextLineDelayMs: Long? = null
     private var fittedFontSizePx = 0f
     private var handlesVisible = true
 
@@ -84,7 +86,14 @@ class LyricOverlayView(
     private val autoReturnRunnable = Runnable {
         if (!autoFollow) {
             autoFollow = true
-            applyCurrentTextStyle(centerIfFollowing = true)
+            applyCurrentTextStyle(centerIfFollowing = true, smoothCenter = true)
+        }
+    }
+
+    private val startAutoScrollRunnable = Runnable {
+        val target = autoScrollTargetIndex
+        if (autoFollow && target in lines.indices) {
+            startAutoScrollNow(target)
         }
     }
 
@@ -94,13 +103,11 @@ class LyricOverlayView(
                 RecyclerView.SCROLL_STATE_DRAGGING -> {
                     handler.removeCallbacks(autoReturnRunnable)
                     autoFollow = false
-                    programmaticScroll = false
+                    stopAutoScroll(cancelScroll = false)
                 }
 
                 RecyclerView.SCROLL_STATE_IDLE -> {
-                    if (programmaticScroll) {
-                        programmaticScroll = false
-                    } else if (!autoFollow) {
+                    if (!autoFollow) {
                         handler.removeCallbacks(autoReturnRunnable)
                         handler.postDelayed(autoReturnRunnable, AUTO_RETURN_DELAY_MS)
                     }
@@ -184,27 +191,45 @@ class LyricOverlayView(
     }
 
     fun setLines(newLines: List<LrcLine>) {
+        stopAutoScroll()
         lines = newLines
         currentLineIndex = -1
         autoFollow = true
-        programmaticScroll = false
+        playbackIsPlaying = false
+        nextLineDelayMs = null
         handler.removeCallbacks(autoReturnRunnable)
         fittedFontSizePx = spToPx(maxFontSizeSp)
         adapter.notifyDataSetChanged()
     }
 
-    fun setCurrentLine(index: Int) {
-        if (index == currentLineIndex) return
+    fun setCurrentLine(
+        index: Int,
+        isPlaying: Boolean = false,
+        nextLineInMs: Long? = null,
+    ) {
         val safeIndex = if (index in lines.indices) index else -1
-        val previousIndex = currentLineIndex
-        currentLineIndex = safeIndex
-
-        if (autoFollow) {
-            applyCurrentTextStyle(centerIfFollowing = true)
-        } else {
-            if (previousIndex in lines.indices) adapter.notifyItemChanged(previousIndex)
-            if (safeIndex in lines.indices) adapter.notifyItemChanged(safeIndex)
+        if (safeIndex != currentLineIndex) {
+            val previousIndex = currentLineIndex
+            currentLineIndex = safeIndex
+            if (autoFollow) {
+                val newFittedSize = computeFittedFontSizePx()
+                val fontChanged = abs(newFittedSize - fittedFontSizePx) > 0.5f
+                fittedFontSizePx = newFittedSize
+                if (fontChanged) {
+                    adapter.notifyDataSetChanged()
+                } else {
+                    if (previousIndex in lines.indices) adapter.notifyItemChanged(previousIndex + 1)
+                    if (safeIndex in lines.indices) adapter.notifyItemChanged(safeIndex + 1)
+                }
+                if (safeIndex in lines.indices) requestAutoScroll(safeIndex)
+            } else {
+                if (previousIndex in lines.indices) adapter.notifyItemChanged(previousIndex + 1)
+                if (safeIndex in lines.indices) adapter.notifyItemChanged(safeIndex + 1)
+            }
         }
+        playbackIsPlaying = isPlaying
+        nextLineDelayMs = nextLineInMs
+        reconsiderAutoScroll()
     }
 
     fun applyStyle(
@@ -267,6 +292,12 @@ class LyricOverlayView(
                 }
             }
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        stopAutoScroll()
+        handler.removeCallbacks(autoReturnRunnable)
     }
 
     private fun configureDragHandleBar() {
@@ -372,14 +403,23 @@ class LyricOverlayView(
         }
     }
 
-    private fun applyCurrentTextStyle(centerIfFollowing: Boolean) {
+    private fun applyCurrentTextStyle(
+        centerIfFollowing: Boolean,
+        smoothCenter: Boolean = false,
+    ) {
         val newFittedSize = computeFittedFontSizePx()
         fittedFontSizePx = newFittedSize
         adapter.notifyDataSetChanged()
         if (centerIfFollowing && autoFollow && currentLineIndex in lines.indices) {
-            post {
-                if (autoFollow && currentLineIndex in lines.indices) {
-                    centerCurrent(smooth = false)
+            if (smoothCenter) {
+                requestAutoScroll(currentLineIndex)
+            } else {
+                stopAutoScroll()
+                autoScrollTargetIndex = currentLineIndex
+                post {
+                    if (autoFollow && currentLineIndex in lines.indices) {
+                        centerCurrentImmediately()
+                    }
                 }
             }
         }
@@ -387,19 +427,7 @@ class LyricOverlayView(
 
     private fun refreshForSizeChange() {
         if (currentLineIndex !in lines.indices) return
-        val oldSize = fittedFontSizePx
-        val newSize = computeFittedFontSizePx()
-        if (abs(newSize - oldSize) > 0.5f) {
-            fittedFontSizePx = newSize
-            adapter.notifyDataSetChanged()
-        }
-        if (autoFollow) {
-            post {
-                if (autoFollow && currentLineIndex in lines.indices) {
-                    centerCurrent(smooth = false)
-                }
-            }
-        }
+        applyCurrentTextStyle(centerIfFollowing = true)
     }
 
     private fun computeFittedFontSizePx(): Float {
@@ -453,36 +481,89 @@ class LyricOverlayView(
     private fun recyclerViewAvailableHeight(): Int =
         recyclerView.height - recyclerView.paddingTop - recyclerView.paddingBottom
 
-    private fun centerCurrent(smooth: Boolean) {
+    private fun centerCurrentImmediately() {
         val index = currentLineIndex
         if (index !in lines.indices || !isShown) return
+        if (autoScrollTargetIndex != index) return
+        val itemWidth = recyclerViewItemWidth()
+        if (itemWidth <= 0) return
+        val itemHeight = measureItemHeight(
+            lines[index].text,
+            fittedFontSizePx,
+            itemWidth,
+        )
+        val contentTop = recyclerView.paddingTop
+        val contentHeight = recyclerView.height - recyclerView.paddingTop - recyclerView.paddingBottom
+        val topOffset = contentTop + ((contentHeight - itemHeight) / 2).coerceAtLeast(0)
+        layoutManager.scrollToPositionWithOffset(index + 1, topOffset)
+        autoScrollTargetIndex = index
+    }
 
-        if (smooth) {
-            programmaticScroll = true
-            val scroller = object : LinearSmoothScroller(context) {
-                override fun calculateDtToFit(
-                    viewStart: Int,
-                    viewEnd: Int,
-                    boxStart: Int,
-                    boxEnd: Int,
-                    snapPreference: Int,
-                ): Int {
-                    return (boxStart + (boxEnd - boxStart) / 2) -
-                        (viewStart + (viewEnd - viewStart) / 2)
-                }
+    private fun requestAutoScroll(index: Int) {
+        if (index !in lines.indices) return
+        autoScrollTargetIndex = index
+        recyclerView.removeCallbacks(startAutoScrollRunnable)
+        recyclerView.post(startAutoScrollRunnable)
+    }
+
+    private fun startAutoScrollNow(index: Int) {
+        if (index !in lines.indices || !isShown) return
+        val scroller = object : LinearSmoothScroller(context) {
+            override fun calculateDtToFit(
+                viewStart: Int,
+                viewEnd: Int,
+                boxStart: Int,
+                boxEnd: Int,
+                snapPreference: Int,
+            ): Int {
+                return (boxStart + (boxEnd - boxStart) / 2) -
+                    (viewStart + (viewEnd - viewStart) / 2)
             }
-            scroller.targetPosition = index
-            layoutManager.startSmoothScroll(scroller)
-        } else {
-            val itemHeight = measureItemHeight(
-                lines[index].text,
-                fittedFontSizePx,
-                recyclerViewItemWidth(),
-            )
-            val contentTop = recyclerView.paddingTop
-            val contentHeight = recyclerView.height - recyclerView.paddingTop - recyclerView.paddingBottom
-            val topOffset = contentTop + ((contentHeight - itemHeight) / 2).coerceAtLeast(0)
-            layoutManager.scrollToPositionWithOffset(index, topOffset)
+
+            override fun calculateTimeForDeceleration(dx: Int): Int {
+                val distanceDp = abs(dx) / resources.displayMetrics.density
+                return (AUTO_SCROLL_BASE_DURATION_MS + distanceDp * 2.0f)
+                    .toInt()
+                    .coerceIn(AUTO_SCROLL_BASE_DURATION_MS, AUTO_SCROLL_MAX_DURATION_MS)
+            }
+        }
+        scroller.targetPosition = index + 1
+        layoutManager.startSmoothScroll(scroller)
+    }
+
+    private fun stopAutoScroll(cancelScroll: Boolean = true) {
+        recyclerView.removeCallbacks(startAutoScrollRunnable)
+        if (cancelScroll) recyclerView.stopScroll()
+        autoScrollTargetIndex = RecyclerView.NO_POSITION
+    }
+
+    private fun reconsiderAutoScroll() {
+        if (!autoFollow) return
+        val current = currentLineIndex
+        if (current !in lines.indices) return
+        if (!playbackIsPlaying) {
+            if (autoScrollTargetIndex != RecyclerView.NO_POSITION && autoScrollTargetIndex != current) {
+                requestAutoScroll(current)
+            }
+            return
+        }
+
+        val next = current + 1
+        val nextExists = next in lines.indices && lines[next].text.isNotEmpty()
+        val delay = nextLineDelayMs
+
+        if (autoScrollTargetIndex == next && nextExists) {
+            if (delay == null || delay > AUTO_SCROLL_PRE_ROLL_WINDOW_MS + AUTO_SCROLL_PRE_ROLL_HYSTERESIS_MS) {
+                requestAutoScroll(current)
+            }
+            return
+        }
+        if (autoScrollTargetIndex != current) {
+            requestAutoScroll(current)
+            return
+        }
+        if (nextExists && delay != null && delay in 0..AUTO_SCROLL_PRE_ROLL_WINDOW_MS) {
+            requestAutoScroll(next)
         }
     }
 
@@ -502,8 +583,20 @@ class LyricOverlayView(
             Color.blue(textColor),
         )
 
-    private inner class LyricAdapter : RecyclerView.Adapter<LyricViewHolder>() {
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LyricViewHolder {
+    private inner class LyricAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun getItemViewType(position: Int): Int =
+            if (position == 0 || position == lines.size + 1) TYPE_SPACER else TYPE_LINE
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            if (viewType == TYPE_SPACER) {
+                val view = View(parent.context).apply {
+                    layoutParams = RecyclerView.LayoutParams(
+                        RecyclerView.LayoutParams.MATCH_PARENT,
+                        0,
+                    )
+                }
+                return SpacerViewHolder(view)
+            }
             val textView = TextView(parent.context).apply {
                 layoutParams = RecyclerView.LayoutParams(
                     RecyclerView.LayoutParams.MATCH_PARENT,
@@ -521,22 +614,47 @@ class LyricOverlayView(
             return LyricViewHolder(textView)
         }
 
-        override fun onBindViewHolder(holder: LyricViewHolder, position: Int) {
-            val line = lines[position]
-            val isCurrent = position == currentLineIndex
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            if (holder is SpacerViewHolder) {
+                val spacerHeight = if (position == 0) {
+                    recyclerViewAvailableHeight() / 2
+                } else {
+                    lastLineSpacerHeight()
+                }
+                val layoutParams = holder.itemView.layoutParams
+                if (layoutParams.height != spacerHeight) {
+                    layoutParams.height = spacerHeight
+                    holder.itemView.layoutParams = layoutParams
+                }
+                return
+            }
+            val lyricHolder = holder as LyricViewHolder
+            val lineIndex = position - 1
+            val line = lines[lineIndex]
+            val isCurrent = lineIndex == currentLineIndex
             val sizePx = fittedFontSizePx.takeIf { it > 0f } ?: spToPx(maxFontSizeSp)
-            holder.textView.text = line.text
-            holder.textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx)
-            holder.textView.typeface = if (isCurrent) boldTypeface else normalTypeface
-            holder.textView.setTextColor(
+            lyricHolder.textView.text = line.text
+            lyricHolder.textView.setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx)
+            lyricHolder.textView.typeface = if (isCurrent) boldTypeface else normalTypeface
+            lyricHolder.textView.setTextColor(
                 if (isCurrent) currentLineColor() else contextLineColor(),
             )
         }
 
-        override fun getItemCount(): Int = lines.size
+        override fun getItemCount(): Int = if (lines.isEmpty()) 0 else lines.size + 2
     }
 
     private class LyricViewHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
+
+    private class SpacerViewHolder(view: View) : RecyclerView.ViewHolder(view)
+
+    private fun lastLineSpacerHeight(): Int {
+        val width = recyclerViewItemWidth()
+        val height = recyclerViewAvailableHeight()
+        if (width <= 0 || height <= 0 || lines.isEmpty()) return 0
+        val lastHeight = measureItemHeight(lines.last().text, fittedFontSizePx, width)
+        return (height / 2 - lastHeight / 2).coerceAtLeast(0)
+    }
 
     private inner class ResizeGripView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -577,8 +695,14 @@ class LyricOverlayView(
 
     companion object {
         private const val AUTO_RETURN_DELAY_MS = 3_000L
+        private const val AUTO_SCROLL_PRE_ROLL_WINDOW_MS = 360L
+        private const val AUTO_SCROLL_PRE_ROLL_HYSTERESIS_MS = 100L
+        private const val AUTO_SCROLL_BASE_DURATION_MS = 220
+        private const val AUTO_SCROLL_MAX_DURATION_MS = 340
         private const val LINE_SPACING_MULTIPLIER = 1.15f
         private const val CONTEXT_ALPHA_FACTOR = 0.55f
+        private const val TYPE_LINE = 0
+        private const val TYPE_SPACER = 1
 
         private const val BACKGROUND_TOP_RED = 0x7B
         private const val BACKGROUND_TOP_GREEN = 0x5B
