@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-16。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）。需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.3 重新设计了桌面图标并修复自适应图标的边角裁切。需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：0.10.2（versionCode 12）
+- 当前版本：0.10.3（versionCode 13）
 - 开发工程路径：`D:\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A），Android 16，OriginOS 6
 - 目标播放器：DLsite Sound 2.26.1，包名 `jp.co.eisys.dlsitesound`
@@ -33,7 +33,7 @@
 界面与体验更新（0.10.x）：
 
 - 紫色主题、橘色点缀、橘猫气泡装饰和主界面重排；
-- 桌面图标：按用户提供的“橘猫听歌入睡”素材替换（0.10.1）。Android 8+ 使用自适应图标（84dp 插画前景 + 奶油渐变背景），旧系统使用圆角/圆形兼容位图；没有提供单色主题图层；
+- 桌面图标：0.10.3 重新设计为《月夜听眠》几何橘猫。戴紫色耳机、蜷成圆形睡着的橘猫在带细唱片纹的暖色月盘上；Android 8+ 使用安全圆内的透明前景 + 深紫径向渐变背景的自适应图标，旧系统使用圆角方形/圆形兼容 WebP 位图；没有提供单色主题图层；
 - 歌词式悬浮字幕：`RecyclerView` 垂直列表、当前句高亮居中、随机进度更新；
 - 手指上下滑动查看前后句，停止滑动约 3 秒后自动回到当前句；
 - 当前句用真实 `TextView` 行高自动缩放字号，保证长句完整显示；
@@ -82,6 +82,13 @@
 - 没有提供 `<monochrome>` 单色主题图层，因此系统主题图标不会为橘猫插画重新着色；
 - 没有在桌面截屏，以免把用户其他应用信息带入测试文件。
 
+### 桌面图标重新设计（2026-12-16，0.10.3）
+
+- 旧版前景为 84 dp，超过自适应图标中央 66 dp 安全圆，耳朵、耳机和音符会被部分遮罩裁切。0.10.3 重新设计为《月夜听眠》：戴紫色耳机的橘猫闭眼蜷成圆形，睡在带细唱片纹的暖色月盘上，右上角是一枚几何音符。
+- 新前景只包含月盘和角色等可识别元素；1080 px 前景渲染逐像素检查最大半径 31.75 dp，小于安全半径 33 dp。旧系统兼容位图使用圆角方形和圆形透明蒙版。
+- 0.10.3 debug 通过 `adb install -r` 覆盖安装到 iQOO Neo10，系统“应用信息”页显示新图标和版本 0.10.3；覆盖安装未卸载应用，不清除现有应用数据。
+- 没有在桌面截屏，以免带入其他应用信息；仍没有提供 `<monochrome>` 单色主题图层。
+
 ### 基础功能回归（0.9.0 及以前）
 
 - 悬浮字幕显示、拖动、暂停/继续、拖动进度、倍速变化、横竖屏旋转、通知栏停止、点击穿透、位置记忆均已真机验证；
@@ -100,8 +107,8 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 ```
 
 - 当前 52 个 JVM 单元测试通过（新增 6 个 `ScreenOffAutoExitTimer` 测试）；
-- 0.10.2 的 `assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`；
-- 当前手机安装的是 debug 0.10.2；release APK 已生成但尚未替换安装；
+- 0.10.3 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
+- 当前手机安装的是 debug 0.10.3；0.10.3 release APK 已生成但尚未替换安装；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
 - 应用没有申请 `INTERNET` 权限。
@@ -120,7 +127,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 
 1. 人工验证 25 分钟息屏自动退出（需要先解锁手机）；
 2. 将手机切换到正式签名版本并重新授予权限；
-3. 发布 GitHub Release（0.10.2）；
+3. 发布 GitHub Release（0.10.3）；
 4. 继续处理进程恢复、分屏等已知限制。
 
 ## 注意
@@ -134,7 +141,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
   - 密钥库：`lrchud-release.jks`
   - 密码备份：`CREDENTIALS.txt`
   - 一键备份压缩包：`lrchud-signing-backup.zip`
-  - 0.10.2 正式包：`lrchud-0.10.2-release.apk`（同目录还保留 0.10.1、0.10.0 和 0.9.0 的正式包）
+  - 0.10.3 正式包：`lrchud-0.10.3-release.apk`（同目录还保留 0.10.2、0.10.1、0.10.0 和 0.9.0 的正式包）
   - Gradle 本地签名配置：工程根目录的 `keystore.properties`（已被 Git 忽略）
   - 这些文件不能提交到仓库，也不能丢失；丢失后将无法给已发布的 APK 做同签名升级。
 - 如果会话被自动压缩，代码、文档和 Git 提交仍然是可靠记录，不要依赖聊天记忆恢复细节。
