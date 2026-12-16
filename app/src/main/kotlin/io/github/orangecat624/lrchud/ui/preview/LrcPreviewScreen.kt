@@ -69,6 +69,7 @@ import androidx.core.content.ContextCompat
 import io.github.orangecat624.lrchud.ProbeActivity
 import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.PermissionsActivity
+import io.github.orangecat624.lrchud.WorksActivity
 import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
@@ -86,6 +87,7 @@ import io.github.orangecat624.lrchud.ui.permissions.LockScreenDisplayState
 import io.github.orangecat624.lrchud.ui.permissions.readLockScreenDisplayState
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialDialog
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialPreferences
+import io.github.orangecat624.lrchud.works.WorkLibraryStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -170,8 +172,10 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         }
         uiState = loadedState
         if (loadedState is LrcPreviewUiState.Loaded && OverlayService.isRunning) {
+            val wasFollowingWork = WorkLibraryStore.activeWorkId(context) != null
+            WorkLibraryStore.clearActiveWork(context)
             val overlayText = withContext(Dispatchers.IO) { OverlayLrcStore.loadText(context) }
-            if (overlayText != loadedState.file.sourceText) {
+            if (wasFollowingWork || overlayText != loadedState.file.sourceText) {
                 withContext(Dispatchers.IO) {
                     OverlayLrcStore.save(context, loadedState.file)
                 }
@@ -226,6 +230,13 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
                             onDismissRequest = { moreMenuOpen = false },
                         ) {
                             DropdownMenuItem(
+                                text = { Text("作品字幕夹") },
+                                onClick = {
+                                    moreMenuOpen = false
+                                    context.startActivity(Intent(context, WorksActivity::class.java))
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text("使用教程") },
                                 onClick = {
                                     moreMenuOpen = false
@@ -249,6 +260,9 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
             LrcPreviewUiState.Empty -> LrcEmptyContent(
                 modifier = Modifier.padding(innerPadding),
                 onPickFile = pickFile,
+                onOpenWorks = {
+                    context.startActivity(Intent(context, WorksActivity::class.java))
+                },
             )
 
             LrcPreviewUiState.Loading -> Box(
@@ -288,6 +302,7 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
 private fun LrcEmptyContent(
     modifier: Modifier,
     onPickFile: () -> Unit,
+    onOpenWorks: () -> Unit,
 ) {
     Box(
         modifier = modifier
@@ -317,6 +332,9 @@ private fun LrcEmptyContent(
                 modifier = Modifier.height(48.dp),
             ) {
                 Text("选择 LRC 文件")
+            }
+            OutlinedButton(onClick = onOpenWorks) {
+                Text("打开作品字幕夹")
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -592,6 +610,7 @@ private fun OverlayControls(file: LoadedLrcFile) {
 }
 
 private fun startOverlayService(context: Context, file: LoadedLrcFile) {
+    WorkLibraryStore.clearActiveWork(context)
     OverlayLrcStore.save(context, file)
     ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
     val lockScreenState = readLockScreenDisplayState(context)

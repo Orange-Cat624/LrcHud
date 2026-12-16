@@ -37,10 +37,14 @@ import io.github.orangecat624.lrchud.MainActivity
 import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.R
 import io.github.orangecat624.lrchud.lrc.LrcDocument
+import io.github.orangecat624.lrchud.lrc.LrcParser
 import io.github.orangecat624.lrchud.media.DlsitePlaybackSnapshot
 import io.github.orangecat624.lrchud.media.DlsiteSessionTracker
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.PlaybackPositionCalculator
+import io.github.orangecat624.lrchud.works.Work
+import io.github.orangecat624.lrchud.works.WorkLibraryStore
+import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
 import kotlin.math.roundToInt
 
 class OverlayService : Service() {
@@ -53,6 +57,10 @@ class OverlayService : Service() {
     private var playbackSnapshot: DlsitePlaybackSnapshot? = null
     private var tracker: DlsiteSessionTracker? = null
     private var promotedToForeground = false
+    private var workMode = false
+    private var activeWork: Work? = null
+    private var activeWorkSubtitlePath: String? = null
+    private var lastWorkTrackKey: String? = null
 
     private var fontSizeSp = OverlaySettings.DEFAULT_FONT_SIZE_SP
     private var fontFamily = OverlaySettings.DEFAULT_FONT_FAMILY
@@ -284,12 +292,24 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        val loadedDocument = OverlayLrcStore.load(this)
-        if (loadedDocument == null) {
-            stopSelf()
-            return START_NOT_STICKY
+        val work = WorkLibraryStore.activeWork(this)
+        workMode = work != null
+        activeWork = work
+        activeWorkSubtitlePath = null
+        lastWorkTrackKey = null
+        overlayLineIndex = -1
+        overlayVisible = false
+        if (work == null) {
+            val loadedDocument = OverlayLrcStore.load(this)
+            if (loadedDocument == null) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            document = loadedDocument
+        } else {
+            document = null
+            overlayView?.let { hideOverlay(it) }
         }
-        document = loadedDocument
         loadSettings()
         updatePanelSize()
 
@@ -304,7 +324,13 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        overlayView?.setLines(loadedDocument.lines)
+        if (workMode) {
+            refreshWorkDocument(playbackSnapshot)
+            if (document == null) {
+                overlayView?.let { hideOverlay(it) }
+            }
+        }
+        overlayView?.setLines(document?.lines ?: emptyList())
         applyAppearance()
 
         return START_STICKY
@@ -598,6 +624,9 @@ class OverlayService : Service() {
 
     private fun updateOverlay() {
         val view = overlayView ?: return
+        if (workMode) {
+            refreshWorkDocument(playbackSnapshot)
+        }
         val snapshot = playbackSnapshot
         val currentDocument = document
 
@@ -647,6 +676,40 @@ class OverlayService : Service() {
             nextLineInMs = nextLineInMs,
         )
         syncLyricNotification()
+    }
+
+    /**
+     * Resolves the current DLsite Sound title against the active work whenever
+     * its metadata changes. A missing or ambiguous match hides the overlay
+     * instead of showing the previous chapter's subtitles.
+     */
+    private fun refreshWorkDocument(snapshot: DlsitePlaybackSnapshot?) {
+        val work = activeWork ?: return
+        val title = snapshot?.title?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val trackKey = WorkSubtitleMatcher.bindingKey(title)
+        if (trackKey == lastWorkTrackKey) return
+        lastWorkTrackKey = trackKey
+
+        val subtitle = WorkSubtitleMatcher.match(title, work)
+        if (subtitle == null) {
+            activeWorkSubtitlePath = null
+            document = null
+            overlayLineIndex = -1
+            return
+        }
+        if (subtitle.relativePath == activeWorkSubtitlePath && document != null) return
+
+        val parsed = runCatching { LrcParser.parse(subtitle.text) }.getOrNull()
+        if (parsed == null || parsed.lines.isEmpty()) {
+            activeWorkSubtitlePath = null
+            document = null
+            overlayLineIndex = -1
+            return
+        }
+        document = parsed
+        activeWorkSubtitlePath = subtitle.relativePath
+        overlayLineIndex = -1
+        overlayView?.setLines(parsed.lines)
     }
 
     private fun hideOverlay(view: LyricOverlayView) {

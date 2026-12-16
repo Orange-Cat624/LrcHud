@@ -21,6 +21,9 @@ data class DlsitePlaybackSnapshot(
     val lastPositionUpdateElapsedMs: Long,
     val speed: Float,
     val durationMs: Long?,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
 )
 
 /**
@@ -176,9 +179,22 @@ class DlsiteSessionTracker(
             return
         }
 
-        val duration = controller.metadata
+        val metadata = controller.metadata
+        val duration = metadata
             ?.getLong(MediaMetadata.METADATA_KEY_DURATION)
             ?.takeIf { it > 0L }
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+        val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
         onSnapshot(
             DlsitePlaybackSnapshot(
                 state = state.state,
@@ -186,6 +202,9 @@ class DlsiteSessionTracker(
                 lastPositionUpdateElapsedMs = state.lastPositionUpdateTime,
                 speed = state.playbackSpeed,
                 durationMs = duration,
+                title = title,
+                artist = artist,
+                album = album,
             ),
         )
     }

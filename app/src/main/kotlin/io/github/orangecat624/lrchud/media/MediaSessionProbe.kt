@@ -32,6 +32,9 @@ data class MediaSessionProbeState(
     val lastPositionUpdateElapsedMs: Long? = null,
     val sampledElapsedMs: Long = 0L,
     val error: String? = null,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
 )
 
 fun hasNotificationAccess(context: Context): Boolean =
@@ -71,9 +74,22 @@ fun readMediaSessionProbe(context: Context): MediaSessionProbeState {
     val controller = dlsiteSessions.maxByOrNull { dlsiteSessionPriority(it.playbackState?.state) }
     val state = controller?.playbackState
     val rawPosition = state?.position?.takeIf { it >= 0L }
-    val duration = controller?.metadata
+    val metadata = controller?.metadata
+    val duration = metadata
         ?.getLong(MediaMetadata.METADATA_KEY_DURATION)
         ?.takeIf { it > 0L }
+    val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: metadata?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    val album = metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
     val speed = state?.playbackSpeed
 
     val estimatedPosition = if (rawPosition != null) {
@@ -104,6 +120,9 @@ fun readMediaSessionProbe(context: Context): MediaSessionProbeState {
         actions = state?.actions ?: 0L,
         lastPositionUpdateElapsedMs = if (rawPosition != null) state.lastPositionUpdateTime else null,
         sampledElapsedMs = now,
+        title = title,
+        artist = artist,
+        album = album,
     )
 }
 

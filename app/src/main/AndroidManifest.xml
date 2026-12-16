@@ -32,6 +32,9 @@
         <activity
             android:name=".OverlaySettingsActivity"
             android:exported="false" />
+        <activity
+            android:name=".WorksActivity"
+            android:exported="false" />
         <service
             android:name=".overlay.OverlayService"
             android:exported="false"
