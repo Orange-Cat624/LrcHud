@@ -4,8 +4,8 @@
 
 这套工具不在 Android 应用内，用于把电脑上的作品音频批量做日语转写、日译中并生成幕读可用的 LRC。
 
-> 2026-12-17 晚：桌面伴侣「幕读 · 字幕工坊」已拆分为独立开源项目
-> <https://github.com/Orange-Cat624/mudu-subtitle-workshop>。本机源码现在位于 `D:\MuduSubtitleWorkshop`；
+> 2026-12-17 晚：桌面伴侣「LrcPress · 幕读字幕工坊」已拆分为独立开源项目
+> <https://github.com/Orange-Cat624/LrcPress>。本机源码现在位于 `D:\LrcPress`；
 > 本仓库不再包含它的源码。下面是开发期间留在 LrcHud 仓库里的流水线记录。
 
 ## 安装
@@ -33,7 +33,7 @@
 5. 手动完成 cuBLAS 12 放置、启动器复制和最终验证。
 
 这不是官方安装器的正常收尾，所以 **Windows“已安装应用”中没有登记，也没有官方 Uninstall-WhisperJAV.exe**。
-要移除时删除 `D:\App\WhisperJAV`、`D:\MuduSubtitleWorkshop` 和快捷方式即可；模型缓存
+要移除时删除 `D:\App\WhisperJAV`、`D:\LrcPress` 和快捷方式即可；模型缓存
 （`%USERPROFILE%\.cache`）和设置（`%APPDATA%\WhisperJAV`）另行处理。
 以后如网络允许，可用官方安装器重新安装一次来恢复正常卸载/登记。
 
@@ -43,7 +43,7 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 
 ## 批处理流水线
 
-位置：`D:\MuduSubtitleWorkshop`
+位置：`D:\LrcPress`
 
 - `pipeline.py`：主程序
 - `生成作品字幕.cmd`：把作品文件夹拖上去即可；会把额外参数传给 Python
@@ -93,13 +93,13 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 - 已验证 90 秒片段和单个完整 453.7 秒音频；多章节作品的全量批处理还没有验证。
 - FireRedVAD 尚未下载，因此不要把这台机器描述为 Fidelity 模式已验证。
 
-## 桌面图形界面：幕读 · 字幕工坊
+## 桌面图形界面：LrcPress · 幕读字幕工坊
 
-- 入口：桌面/开始菜单快捷方式「幕读字幕工坊」；快捷方式指向 `D:\MuduSubtitleWorkshop\desktop_app.py`。
+- 入口：桌面/开始菜单快捷方式「LrcPress」；快捷方式指向 `D:\LrcPress\desktop_app.py`。
   本体是 `desktop_app.py`（pywebview + WebView2，`pythonw.exe` 启动无控制台窗口），本地界面在 `ui\`。
 - 流程：选作品文件夹 → 点「开始生成字幕」→ 听写/翻译/写入 LRC 三阶段 → 完成页点「打开作品文件夹」。
   界面支持设置并记住 DeepSeek Key、取消任务、同名去重、只处理 MP3，以及完成后「再做一部」。
-- Key 写在 `D:\MuduSubtitleWorkshop\config\deepseek.key`，不发送到页面、不写日志/LRC。
+- Key 写在 `D:\LrcPress\config\deepseek.key`，不发送到页面、不写日志/LRC。
   子进程自动读取 Windows 系统代理；`NO_PROXY` 始终包含 `api.deepseek.com` 以直连翻译 API。
 - 用 `test\gui-final` 的 90 秒样本做过清理布局的自动化真实冒烟（2026-12-17）：页面选文件夹 → 点击开始 → 默认 `large-v2` + DeepSeek 完成；
   完成后只剩 `原 WAV` 与 `字幕\#1.図書室での告白.lrc`，完成页显示 1 个音频、1 个字幕文件、12 行 LRC（约 50 秒）。
@@ -113,6 +113,6 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
   整次运行无失败时再删除作品文件夹下的 `raw_subs\`、`whisperjav_run.json`。有失败项时保留中间文件便于排查。
 - 旧版本放在音频旁的 `<音频>.lrc` 会自动迁移到 `字幕\`；迁移/清理测试在 `test\cleanup-legacy-sandbox`，并已对完整作品执行
   （57 行 LRC 哈希一致，原 WAV 和用户其他文件未动）。
-- `--overwrite-lrc` 的旧 LRC 备份改放 `D:\MuduSubtitleWorkshop\logs\lrc_backups\<timestamp>\`，不污染作品文件夹。
-- 桌面伴侣源码和详细说明书已经独立到 `mudu-subtitle-workshop`（README、CREDITS 与 THIRD_PARTY_NOTICES 都在那个仓库）；
+- `--overwrite-lrc` 的旧 LRC 备份改放 `D:\LrcPress\logs\lrc_backups\<timestamp>\`，不污染作品文件夹。
+- 桌面伴侣源码和详细说明书已经独立到 `LrcPress`（README、CREDITS 与 THIRD_PARTY_NOTICES 都在那个仓库）；
   上述 `test\...` 是本地验证时的历史路径，测试副本和密钥不在仓库内。

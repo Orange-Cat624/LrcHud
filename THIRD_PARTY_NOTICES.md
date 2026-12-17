@@ -24,7 +24,7 @@ The remaining AndroidX and Kotlin dependencies are used as libraries under their
 respective licenses; their full license texts are available from their upstream
 projects.
 
-The optional Windows desktop companion, **幕读 · 字幕工坊**, is maintained in a
-separate repository: <https://github.com/Orange-Cat624/mudu-subtitle-workshop>.
+The optional Windows desktop companion, **LrcPress** (幕读字幕工坊), is maintained in a
+separate repository: <https://github.com/Orange-Cat624/LrcPress>.
 It has its own README, credits and third-party notices. It is not part of the
 Android application and its dependencies are not bundled in this repository.

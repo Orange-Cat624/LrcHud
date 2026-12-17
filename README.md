@@ -186,7 +186,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 ## 相关项目
 
-- [幕读 · 字幕工坊（mudu-subtitle-workshop）](https://github.com/Orange-Cat624/mudu-subtitle-workshop)：可选的 Windows 桌面字幕生成工具，使用 WhisperJAV 做本地日语听写、DeepSeek 译为中文，并把 LRC 放进作品文件夹的 `字幕\` 文件夹。它已独立开源和维护，有自己的 README、许可证与致谢名单；本仓库不再包含它的源码或桌面依赖。特别感谢 [WhisperJAV](https://github.com/meizhong986/WhisperJAV) 的作者 **meizhong986**。
+- [LrcPress · 幕读字幕工坊](https://github.com/Orange-Cat624/LrcPress)：可选的 Windows 桌面字幕生成工具，使用 WhisperJAV 做本地日语听写、DeepSeek 译为中文，并把 LRC 放进作品文件夹的 `字幕\` 文件夹。它已独立开源和维护，有自己的 README、许可证与致谢名单；本仓库不再包含它的源码或桌面依赖。特别感谢 [WhisperJAV](https://github.com/meizhong986/WhisperJAV) 的作者 **meizhong986**。
 
 ## 开源协议
 
