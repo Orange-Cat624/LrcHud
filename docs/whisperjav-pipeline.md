@@ -38,8 +38,9 @@
 以后如网络允许，可用官方安装器重新安装一次来恢复正常卸载/登记。
 
 FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时因 Hugging Face 网络失败没有下载；
-默认 `balanced` 不需要它，首次使用 Fidelity 时 WhisperJAV 会再次尝试下载或给出替代方法。
-默认 `large-v2` 模型已下载并校验；FireRedVAD 仍然未下载。
+2026-12-17 晚首次运行 Fidelity 验证时已从 Hugging Face 缓存成功下载。Fidelity 还下载了 OpenAI Whisper
+原始格式的 `large-v2.pt`（约 3.1GB，位于 `%USERPROFILE%\.cache\whisper\large-v2.pt`）。
+默认 `balanced` 使用的 faster-whisper `large-v2` 模型保持已下载、已校验状态。
 
 ## 批处理流水线
 
@@ -91,7 +92,8 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 尚未验证：
 
 - 已验证 90 秒片段、单个完整 453.7 秒音频；另据用户 2026-12-17 晚反馈，多章节作品的整批处理也已测试正常。
-- FireRedVAD 尚未下载，因此不要把这台机器描述为 Fidelity 模式已验证。
+- FireRedVAD 和 OpenAI Whisper `large-v2.pt` 已下载；Fidelity 用 30 秒样本实际验证通过（3 行 LRC、清理正常）。
+  尚未用 Fidelity 跑完整作品，耗时/显存占用会高于 Balanced。
 
 ## 桌面图形界面：LrcPress · 幕读字幕工坊
 
@@ -99,6 +101,8 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
   本体是 `desktop_app.py`（pywebview + WebView2，`pythonw.exe` 启动无控制台窗口），本地界面在 `ui\`。
 - 流程：选作品文件夹 → 点「开始生成字幕」→ 听写/翻译/写入 LRC 三阶段 → 完成页点「打开作品文件夹」。
   界面支持设置并记住 DeepSeek Key、取消任务、同名去重、只处理 MP3，以及完成后「再做一部」。
+- 界面提供「听写模式」切换：均衡 Balanced（默认，faster-whisper large-v2）与高保真 Fidelity
+  （OpenAI Whisper large-v2 + FireRedVAD；首次使用会提示并下载约 3.1GB 模型）。
 - Key 写在 `D:\LrcPress\config\deepseek.key`，不发送到页面、不写日志/LRC。
   子进程自动读取 Windows 系统代理；`NO_PROXY` 始终包含 `api.deepseek.com` 以直连翻译 API。
 - 用 `test\gui-final` 的 90 秒样本做过清理布局的自动化真实冒烟（2026-12-17）：页面选文件夹 → 点击开始 → 默认 `large-v2` + DeepSeek 完成；
