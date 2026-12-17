@@ -1,0 +1,83 @@
+# WhisperJAV PC 转写流水线
+
+更新：2026-12-17
+
+这套工具不在 Android 应用内，用于把电脑上的作品音频批量做日语转写、日译中并生成幕读可用的 LRC。
+
+## 安装
+
+- WhisperJAV **1.10.4**：`D:\App\WhisperJAV`
+- 独立 Python 环境：`D:\App\WhisperJAV\python.exe`
+- PyTorch **2.11.0+cu130**、CuBLAS 12、CUDA 13.0，RTX 4060 Laptop GPU（8GB）
+- 桌面快捷方式：`WhisperJAV v1.10.4.lnk`；开始菜单也有同名快捷方式
+- `whisperjav --version`：`WhisperJAV 1.10.4`
+- `whisperjav --check`：退出码 0，CUDA 运算、CTranslate2 GPU、FFmpeg、依赖检查均通过
+- 安装体积约 8.3GB
+
+### 安装过程备注
+
+官方安装器 `WhisperJAV-1.10.4-Windows-x86_64.exe` 先用 conda-constructor 解压基础环境，再安装依赖。
+下载 `torch==2.11.0+cu130`（1.8GiB）时，官方 `download.pytorch.org` 经当时本机代理多次 TLS 握手失败，
+安装器的 3 次重试全部失败。随后：
+
+1. 从阿里云 PyTorch wheel 镜像分段下载官方同版本 `torch` 与 `torchaudio` wheel；
+2. 校验 SHA-256 与官方 PyTorch index 一致
+   - torch: `339801f2163698a53c7fb3c91883e7f44331d22c34d45acfbce4eff71f2332fa`
+   - torchaudio: `ce09a7b144b7982b46c8fe399cf5f91d43dda571e9d6ddba67e928567551f614`
+3. 用 `D:\App\WhisperJAV\uv.exe pip install --no-deps` 安装两个本地 wheel；
+4. 从同目录的 `whisperjav-1.10.4-py3-none-any.whl` 安装 WhisperJAV 应用；
+5. 手动完成 cuBLAS 12 放置、启动器复制和最终验证。
+
+这不是官方安装器的正常收尾，所以 **Windows“已安装应用”中没有登记，也没有官方 Uninstall-WhisperJAV.exe**。
+要移除时删除 `D:\App\WhisperJAV`、`D:\App\WhisperJAV-LrcHud` 和快捷方式即可；模型缓存
+（`%USERPROFILE%\.cache`）和设置（`%APPDATA%\WhisperJAV`）另行处理。
+以后如网络允许，可用官方安装器重新安装一次来恢复正常卸载/登记。
+
+FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时因 Hugging Face 网络失败没有下载；
+默认 `balanced` 不需要它，首次使用 Fidelity 时 WhisperJAV 会再次尝试下载或给出替代方法。
+默认 ASR 模型也未预下载，第一次转写时自动下载。
+
+## 批处理流水线
+
+位置：`D:\App\WhisperJAV-LrcHud`
+
+- `pipeline.py`：主程序
+- `生成作品字幕.cmd`：把作品文件夹拖上去即可；会把额外参数传给 Python
+- `README_CN.md`：详细参数与说明
+- `logs/`：每次运行的日志和 JSON 报告
+- `wheels/`：安装时下载并校验的两个 PyTorch wheel
+
+给定一个作品文件夹后，流水线递归查找音频，按下面顺序做：
+
+1. `whisperjav.exe <audio files> --mode balanced --sensitivity aggressive --language japanese --output-format srt --output-dir source --skip-existing`
+   - 每个成功音频生成 `<音频名>.ja.whisperjav.srt`，位于音频旁；
+2. 对每个原文 SRT 调用
+   `whisperjav-translate.exe -i <srt> --provider <provider> --target chinese --source japanese --tone standard -o <音频名>.chinese.srt`
+   - 默认 provider 为 `deepseek`，需要设置 `DEEPSEEK_API_KEY`；Ollama 本地模式用 `--provider ollama`；
+   - 已有 `<音频名>.chinese.srt` 时跳过翻译，`--retranslate` 才重做；
+3. 把中文 SRT 转成 `<音频名>.lrc`（`[mm:ss.xx]文本`），与音频同目录；
+   - 已存在 `.lrc` 时默认跳过；`--overwrite-lrc` 才覆盖，覆盖前备份为 `.lrc.bak_<时间>`；
+4. 把该作品文件夹通过 SAF 导入幕读“作品字幕夹”。
+
+默认处理目录下所有支持的音频（`.mp3/.wav/.flac/.aac/.ogg/.wma/.m4a/.m4b/.opus`），
+包括同名不同格式的副本。只处理一种格式可以加 `--only-ext mp3`；同名副本只选优先级最高的一份可加
+`--dedupe-same-name`。其它选项见 `README_CN.md`。
+
+## 已验证 / 未验证
+
+已验证：
+
+- `whisperjav.exe --version` 和 `--check` 均正常；CUDA 可见 RTX 4060，FFmpeg 可用。
+- `whisperjav.exe --help` 支持流水线使用的参数：`--mode`（`fidelity/balanced/fast/faster/transformers/qwen`）、
+  `--language japanese`、`--output-format srt`、`--output-dir source`、`--skip-existing`。
+- `whisperjav-translate.exe --help` 支持 `-i`、`--provider`、`--target chinese`、`--source japanese`、
+  `--tone`、`-o`。
+- 用合成 SRT 验证了批处理的跳过翻译分支与 SRT → LRC 转换：输出
+  `[00:01.20]你好` / `[01:02.50]晚安`，报告与汇总计数正确。
+- 用临时文件夹验证了音频递归发现、排序和可选的同名去重；`--check-environment` 显示安装目录和 CLI 均 OK。
+
+尚未验证：
+
+- 没有用真实音频跑完整 WhisperJAV 转写（需要首次下载模型）；也没有调用真实翻译 API（没有 API Key）。
+- FireRedVAD 尚未下载，因此不要把这台机器描述为 Fidelity 模式已验证。
+- GUI 仅验证了进程可以启动；未在 GUI 中完整走完一次转写。
