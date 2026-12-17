@@ -82,10 +82,11 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
   模型文件 SHA-256 校验为 `bf2a…0333a`。DeepSeek API 需要绕开系统代理直连，否则 TLS 握手失败。
 - 发现 WhisperJAV 默认会在末尾加技术签名（`WhisperJAV 1.10.4 | ...`）；流水线后续加 `--no-signature`，并在 SRT→LRC 时过滤该行。
   本次试验的 SRT 也已清理签名，LRC 实际为 12 行。
+- 2026-12-17 用户用桌面图形界面处理完整 453.7 秒音频成功，生成 57 行 LRC；旧位置的其他产物随后按新规则迁移/清理。
 
 尚未验证：
 
-- 只验证了 90 秒片段；同一文件的完整 453.7 秒音频和整部作品还没有跑。
+- 已验证 90 秒片段和单个完整 453.7 秒音频；多章节作品的全量批处理还没有验证。
 - FireRedVAD 尚未下载，因此不要把这台机器描述为 Fidelity 模式已验证。
 
 ## 桌面图形界面：幕读 · 字幕工坊
@@ -96,6 +97,16 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
   界面支持设置并记住 DeepSeek Key、取消任务、同名去重、只处理 MP3，以及完成后「再做一部」。
 - Key 写在 `D:\App\WhisperJAV-LrcHud\test\deepseek.key`，不发送到页面、不写日志/LRC。
   子进程自动读取 Windows 系统代理；`NO_PROXY` 始终包含 `api.deepseek.com` 以直连翻译 API。
-- 用 `test\gui-smoke` 的 90 秒样本做过自动化真实冒烟（2026-12-17）：页面选文件夹 → 点击开始 → 默认 `large-v2` + DeepSeek 完成；
-  完成页显示 9 条日文、12 条中文、12 行 LRC，且 `test\gui-smoke` 中的 LRC 已实际生成（约 50 秒）。
+- 用 `test\gui-final` 的 90 秒样本做过清理布局的自动化真实冒烟（2026-12-17）：页面选文件夹 → 点击开始 → 默认 `large-v2` + DeepSeek 完成；
+  完成后只剩 `原 WAV` 与 `字幕\#1.図書室での告白.lrc`，完成页显示 1 个音频、1 个字幕文件、12 行 LRC（约 50 秒）。
 - 界面字体/窗口在 150% 缩放下实测：用 `webview.screens[0].width / scale` 算窗口尺寸，CSS 有高度 ≤760px 的紧凑断点。
+
+## 输出目录与清理规则
+
+- 成功音频的 LRC 一律写入 `作品文件夹\字幕\`；子目录音频保持相对路径（`作品\字幕\子目录\音频名.lrc`）。
+  幕读 `WorkFolderScanner` 会递归读取 `.lrc`，匹配仍用文件名。
+- LRC 写入成功后删除该音频的 `.ja.whisperjav.srt`、`.chinese.srt`、`.subtrans`、旧 `.lrc.bak_*`。
+  整次运行无失败时再删除作品文件夹下的 `raw_subs\`、`whisperjav_run.json`。有失败项时保留中间文件便于排查。
+- 旧版本放在音频旁的 `<音频>.lrc` 会自动迁移到 `字幕\`；迁移/清理测试在 `test\cleanup-legacy-sandbox`，并已对完整作品执行
+  （57 行 LRC 哈希一致，原 WAV 和用户其他文件未动）。
+- `--overwrite-lrc` 的旧 LRC 备份改放 `D:\App\WhisperJAV-LrcHud\logs\lrc_backups\<timestamp>\`，不污染作品文件夹。
