@@ -3,14 +3,10 @@
 
 package io.github.orangecat624.lrchud.ui.works
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -22,7 +18,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,8 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import io.github.orangecat624.lrchud.PermissionsActivity
-import io.github.orangecat624.lrchud.media.hasNotificationAccess
 import io.github.orangecat624.lrchud.media.readMediaSessionProbe
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.works.Work
@@ -98,7 +91,6 @@ fun WorksScreen(onBack: () -> Unit) {
     var coverWorkId by remember { mutableStateOf<String?>(null) }
     var deleteWorkId by remember { mutableStateOf<String?>(null) }
     var manualBindWorkId by remember { mutableStateOf<String?>(null) }
-    var pendingFollowWorkId by remember { mutableStateOf<String?>(null) }
 
     fun sortedWorks(context: Context): List<Work> =
         WorkLibraryStore.loadAll(context).sortedBy { it.name.lowercase(Locale.ROOT) }
@@ -124,47 +116,17 @@ fun WorksScreen(onBack: () -> Unit) {
         }
     }
 
-    val startFollow: (String) -> Unit = { workId ->
+    val followWork: (String) -> Unit = { workId ->
         try {
             WorkLibraryStore.setActiveWorkId(context, workId)
             activeWorkId = workId
-            ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
-            serviceRunning = true
-            message = "已设为当前作品；DLsite Sound 切换章节时会自动匹配字幕。"
+            if (OverlayService.isRunning) {
+                // The user already chose to show the overlay: reload it with this work.
+                ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+            }
+            onBack()
         } catch (e: Exception) {
-            message = "启动悬浮字幕失败：${e.message ?: e.javaClass.simpleName}"
-        }
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val workId = pendingFollowWorkId
-        pendingFollowWorkId = null
-        if (workId != null) {
-            if (granted) {
-                startFollow(workId)
-            } else {
-                message = "没有通知权限，无法显示悬浮字幕。"
-            }
-        }
-    }
-
-    val followWork: (String) -> Unit = { workId ->
-        when {
-            !Settings.canDrawOverlays(context) || !hasNotificationAccess(context) -> {
-                message = "请先在权限页开启悬浮窗和通知使用权，再回来点“跟随播放”。"
-                context.startActivity(Intent(context, PermissionsActivity::class.java))
-            }
-
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED -> {
-                pendingFollowWorkId = workId
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-
-            else -> startFollow(workId)
+            message = "开始跟随失败：${e.message ?: e.javaClass.simpleName}"
         }
     }
 
@@ -287,7 +249,7 @@ fun WorksScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp),
         ) {
             Text(
-                text = "每个作品可以选一个字幕文件夹；支持 .lrc、.vtt 和内容为 WebVTT 的 .txt，自动匹配 DLsite Sound 当前章节。悬浮字幕在本页也可以拖动、缩放；挡住按钮时先把它移开，或在悬浮设置中打开点击穿透。",
+                text = "每个作品可以选一个字幕文件夹；支持 .lrc、.vtt 和内容为 WebVTT 的 .txt，自动匹配 DLsite Sound 当前章节。点“开始跟随”会回到主界面显示匹配字幕；需要悬浮字幕时，在主界面点“显示悬浮字幕”。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -565,14 +527,17 @@ private fun WorkCard(
                     Text(
                         text = buildString {
                             append("${work.subtitles.size} 个字幕")
-                            if (isActive) append(" · 当前作品")
+                            if (isActive) {
+                                append(" · 当前作品")
+                                if (isRunning) append(" · 悬浮字幕已开启")
+                            }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Button(onClick = if (isRunning) onStop else onFollow, enabled = !busy) {
-                    Text(if (isRunning) "停止跟随" else "跟随播放")
+                Button(onClick = if (isActive) onStop else onFollow, enabled = !busy) {
+                    Text(if (isActive) "停止跟随" else "开始跟随")
                 }
             }
             if (isActive) {

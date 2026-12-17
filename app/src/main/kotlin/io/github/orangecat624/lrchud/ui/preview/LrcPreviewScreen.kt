@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -22,8 +23,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,7 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -61,16 +64,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -123,6 +132,8 @@ import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
@@ -304,7 +315,6 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
                             autoFollowInitially = true,
                             sourceIsWork = true,
                             workName = workPreview.workName,
-                            trackTitle = workPreview.trackTitle,
                         )
                     }
 
@@ -850,7 +860,6 @@ private fun LrcLoadedContent(
     autoFollowInitially: Boolean = false,
     sourceIsWork: Boolean = false,
     workName: String? = null,
-    trackTitle: String? = null,
 ) {
     val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
@@ -911,21 +920,11 @@ private fun LrcLoadedContent(
         file.document.lines.indexOfFirst { it.text.isNotBlank() }.let { if (it < 0) 0 else it }
     }
     val heroIndex = syncedLine?.lineIndex ?: firstLineIndex
-    val heroLine = file.document.lines.getOrNull(heroIndex)
     val totalLines = file.document.lines.size
     val nowPlaying = syncedLine != null
-    val heroText = heroLine?.text?.takeIf { it.isNotBlank() } ?: "（这一句没有字幕文字）"
-    val heroFontSize = heroFontSizeFor(heroText)
     val timecode = playbackTimecode(liveSyncEnabled, mediaState)
-    val heroMeta = trackTitle?.trim()?.takeIf { it.isNotEmpty() }
-        ?: file.document.metadata["ti"]?.trim()?.takeIf { it.isNotEmpty() }
-        ?: "第 ${heroIndex + 1} 句 · ${formatClock(heroLine?.timeMs ?: 0L)}"
-    val upcoming = remember(file.document, heroIndex) {
-        file.document.lines.withIndex().drop(heroIndex + 1).filter { (_, line) -> line.text.isNotBlank() }
-    }
-    val listState = rememberLazyListState()
-    LaunchedEffect(heroIndex, file.document) {
-        if (upcoming.isNotEmpty()) listState.scrollToItem(0)
+    val lyricLines = remember(file.document) {
+        file.document.lines.withIndex().filter { (_, line) -> line.text.isNotBlank() }
     }
 
     val overlayClick: () -> Unit = {
@@ -986,78 +985,7 @@ private fun LrcLoadedContent(
 
         Column(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 23.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .size(5.dp)
-                            .background(palette.accent, CircleShape),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (nowPlaying) "NOW PLAYING" else "NOW PREVIEWING",
-                        color = palette.accent,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 10.sp,
-                        letterSpacing = 2.sp,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = String.format(Locale.US, "%02d — %02d", heroIndex + 1, totalLines),
-                        color = palette.muted,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 10.sp,
-                        letterSpacing = 1.6.sp,
-                    )
-                }
-
-                Spacer(Modifier.height(15.dp))
-                Text(
-                    text = heroText,
-                    color = palette.headline,
-                    fontSize = heroFontSize,
-                    lineHeight = (heroFontSize.value * 1.44f).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.035f * heroFontSize.value).sp,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(13.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(17.dp).height(1.dp).background(palette.accent))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = heroMeta,
-                        color = palette.muted,
-                        fontSize = 15.sp,
-                        letterSpacing = 0.2.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 17.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    EditorialWave(
-                        color = palette.accent,
-                        modifier = Modifier.width(169.dp).height(26.dp),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = timecode,
-                        color = palette.faint,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 10.sp,
-                        letterSpacing = 1.3.sp,
-                        maxLines = 1,
-                    )
-                }
-
-                Spacer(Modifier.height(19.dp))
+                Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
@@ -1110,38 +1038,57 @@ private fun LrcLoadedContent(
                     }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    text = "接下来 / UP NEXT",
-                    color = palette.faint,
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 10.sp,
-                    letterSpacing = 1.7.sp,
-                )
-            }
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 26.dp),
-                contentPadding = PaddingValues(top = 11.dp, bottom = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(11.dp),
-            ) {
-                if (upcoming.isEmpty()) {
-                    item {
-                        Text(
-                            text = "已是最后一句。",
-                            color = palette.faint,
-                            fontSize = 12.5.sp,
-                        )
-                    }
-                } else {
-                    items(upcoming, key = { it.index }) { indexed ->
-                        LrcUpNextRow(indexed.value)
-                    }
+                Spacer(Modifier.height(17.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(5.dp).background(palette.accent, CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (nowPlaying) "NOW PLAYING" else "NOW PREVIEWING",
+                        color = palette.accent,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 10.sp,
+                        letterSpacing = 2.sp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = String.format(Locale.US, "%02d — %02d", heroIndex + 1, totalLines),
+                        color = palette.muted,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.6.sp,
+                    )
                 }
             }
 
+            LrcLyricsList(
+                lines = lyricLines,
+                currentIndex = heroIndex,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EditorialWave(
+                        color = palette.accent,
+                        modifier = Modifier.width(169.dp).height(26.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = timecode,
+                        color = palette.faint,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.3.sp,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(13.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
@@ -1206,11 +1153,128 @@ private fun LrcLoadedContent(
     }
 }
 
-private fun heroFontSizeFor(text: String): TextUnit = when {
-    text.length > 52 -> 22.sp
-    text.length > 34 -> 26.sp
-    text.length > 22 -> 31.sp
-    else -> 35.sp
+@Composable
+private fun LrcLyricsList(
+    lines: List<IndexedValue<LrcLine>>,
+    currentIndex: Int,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    val targetPosition = remember(lines, currentIndex) {
+        lines.indexOfFirst { it.index == currentIndex }.coerceAtLeast(0)
+    }
+    BoxWithConstraints(modifier = modifier) {
+        val density = LocalDensity.current
+        val viewportHeightPx = with(density) { maxHeight.roundToPx() }
+        val edgePadding = maxHeight / 2
+        val topInsetPx = with(density) { edgePadding.roundToPx() }
+        LaunchedEffect(targetPosition, lines, viewportHeightPx) {
+            if (lines.isEmpty()) return@LaunchedEffect
+            val target = targetPosition.coerceIn(lines.indices)
+            val currentlyVisible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+            val animate = currentlyVisible != null || abs(target - listState.firstVisibleItemIndex) <= 4
+            val item = if (currentlyVisible != null) {
+                currentlyVisible
+            } else {
+                if (animate) {
+                    listState.animateScrollToItem(target)
+                } else {
+                    listState.scrollToItem(target)
+                }
+                snapshotFlow {
+                    listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == target }
+                }.filterNotNull().first()
+            }
+            val viewportCenter = listState.layoutInfo.viewportSize.height / 2
+            // LazyList item offsets are measured inside the content padding.
+            val delta = item.offset + topInsetPx + item.size / 2 - viewportCenter
+            if (delta != 0) {
+                listState.animateScrollBy(
+                    value = delta.toFloat(),
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+                )
+            }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 26.dp)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fadeHeight = 30.dp.toPx()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black),
+                            startY = 0f,
+                            endY = fadeHeight,
+                        ),
+                        size = Size(size.width, fadeHeight),
+                        blendMode = BlendMode.DstIn,
+                    )
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color.Black, Color.Transparent),
+                            startY = size.height - fadeHeight,
+                            endY = size.height,
+                        ),
+                        topLeft = Offset(0f, size.height - fadeHeight),
+                        size = Size(size.width, fadeHeight),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+            contentPadding = PaddingValues(top = edgePadding, bottom = edgePadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            itemsIndexed(lines, key = { _, item -> item.index }) { position, indexed ->
+                LrcLyricLine(
+                    text = indexed.value.text,
+                    isCurrent = indexed.index == currentIndex,
+                    distance = abs(position - targetPosition),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LrcLyricLine(
+    text: String,
+    isCurrent: Boolean,
+    distance: Int,
+) {
+    val palette = LocalLrcHudPalette.current
+    val fontSize = if (isCurrent) currentLyricFontSizeFor(text) else 16.sp
+    val color = when {
+        isCurrent -> palette.headline
+        distance <= 1 -> palette.muted
+        distance == 2 -> palette.muted.copy(alpha = 0.82f)
+        else -> palette.muted.copy(alpha = 0.62f)
+    }
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = (fontSize.value * if (isCurrent) 1.36f else 1.5f).sp,
+        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+        letterSpacing = if (isCurrent) (-0.035f * fontSize.value).sp else 0.2.sp,
+        textAlign = TextAlign.Center,
+        maxLines = 4,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = if (isCurrent) 8.dp else 1.dp),
+    )
+}
+
+private fun currentLyricFontSizeFor(text: String): TextUnit = when {
+    text.length > 52 -> 23.sp
+    text.length > 36 -> 27.sp
+    text.length > 24 -> 31.sp
+    text.length > 16 -> 35.sp
+    else -> 38.sp
 }
 
 private fun formatClock(timeMs: Long): String {
@@ -1289,33 +1353,6 @@ private fun playbackTimecode(
         "${formatClock(position)} — ${formatClock(duration)}"
     } else {
         formatClock(position)
-    }
-}
-
-@Composable
-private fun LrcUpNextRow(line: LrcLine) {
-    val palette = LocalLrcHudPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = formatClock(line.timeMs),
-            color = palette.faint,
-            fontFamily = FontFamily.Serif,
-            fontSize = 10.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.width(36.dp),
-        )
-        Text(
-            text = line.text,
-            color = palette.muted,
-            fontSize = 12.5.sp,
-            lineHeight = 18.sp,
-            letterSpacing = 0.15.sp,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 
