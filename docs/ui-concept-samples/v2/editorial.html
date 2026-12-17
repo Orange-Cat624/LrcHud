@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>幕读 UI V2 · 唱片内页（夜 / 日）</title>
+<script>
+  (() => {
+    const params = new URLSearchParams(location.search);
+    document.documentElement.dataset.theme = params.get('theme') === 'day' ? 'day' : 'night';
+    if (params.get('static') === '1') document.documentElement.classList.add('static');
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  html { background: #100c18; }
+  html[data-theme="day"] { background: #f3ede3; }
+  :root[data-theme="night"] {
+    --bg: #120e1a;
+    --text: #f4eef8;
+    --headline: #fdf8ff;
+    --muted: #b9a8c6;
+    --faint: #8e7d9b;
+    --line: rgba(218,193,243,.16);
+    --accent: #e9ad79;
+    --accent-ink: #221525;
+    --btn-bg: #efb17d;
+    --btn-ink: #211524;
+    --nav-bg: rgba(16,12,23,.93);
+    --active: #f0b17c;
+    --icon: #e7dcef;
+    --theme-btn: rgba(255,255,255,.045);
+    --theme-border: rgba(255,255,255,.10);
+    --switch-bg: #eab07d;
+    --switch-knob: #1b1122;
+  }
+  :root[data-theme="day"] {
+    --bg: #f3ede3;
+    --text: #2b1c33;
+    --headline: #2a1932;
+    --muted: #74647c;
+    --faint: #9886a0;
+    --line: rgba(58,35,66,.16);
+    --accent: #aa5b32;
+    --accent-ink: #fff8ef;
+    --btn-bg: #352342;
+    --btn-ink: #fbf5eb;
+    --nav-bg: rgba(247,242,232,.95);
+    --active: #9d5331;
+    --icon: #68587a;
+    --theme-btn: rgba(57,35,66,.035);
+    --theme-border: rgba(57,35,66,.16);
+    --switch-bg: #352342;
+    --switch-knob: #fbf4ea;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    transition: background-color .55s ease;
+  }
+  .screen {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+    font-family: "Microsoft YaHei", "Yu Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: var(--bg);
+    transition: background-color .55s ease, color .55s ease;
+  }
+  .bg { position: absolute; inset: 0; pointer-events: none; transition: opacity .55s ease; }
+  .bg.night {
+    background:
+      radial-gradient(105% 74% at 105% -8%, rgba(157,109,216,.24), transparent 58%),
+      radial-gradient(88% 67% at -15% 107%, rgba(232,141,76,.13), transparent 60%),
+      #120e1a;
+  }
+  .bg.day {
+    background:
+      radial-gradient(circle at 19% 30%, rgba(81,53,89,.034) 0 1px, transparent 1.6px),
+      radial-gradient(circle at 73% 63%, rgba(81,53,89,.027) 0 1px, transparent 1.6px),
+      radial-gradient(90% 70% at 93% 5%, rgba(213,181,153,.23), transparent 61%),
+      linear-gradient(155deg, #f8f3e9 0%, #efe8dc 100%);
+    background-size: 47px 53px, 61px 67px, 100% 100%, 100% 100%;
+  }
+  :root[data-theme="night"] .bg.day, :root[data-theme="day"] .bg.night { opacity: 0; }
+  .record {
+    position: absolute; width: 530px; height: 530px; right: -305px; top: -172px; border-radius: 50%;
+    border: 1px solid rgba(243,225,255,.08);
+    background: repeating-radial-gradient(circle at center, rgba(255,255,255,.025) 0 1px, transparent 1px 17px);
+    opacity: .7; pointer-events: none;
+  }
+  :root[data-theme="day"] .record { display: none; }
+  .orbit {
+    display: none; position: absolute; width: 345px; height: 345px; right: -186px; top: -132px; border-radius: 50%;
+    border: 1px solid rgba(75,46,83,.09);
+    box-shadow: inset 0 0 0 28px rgba(106,75,119,.024), inset 0 0 0 29px rgba(75,46,83,.046);
+    pointer-events: none;
+  }
+  :root[data-theme="day"] .orbit { display: block; }
+  .ghost-index {
+    position: absolute; right: 20px; top: 184px; pointer-events: none;
+    font: 128px/1 Georgia, "Times New Roman", serif; letter-spacing: -.08em;
+  }
+  :root[data-theme="night"] .ghost-index { color: rgba(255,255,255,.027); }
+  :root[data-theme="day"] .ghost-index { color: rgba(67,41,76,.05); font-style: italic; font-size: 195px; top: 174px; }
+  .statusbar {
+    position: relative; z-index: 2; flex: none; height: 44px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    font: 600 12px/1 "Segoe UI", sans-serif; letter-spacing: .02em;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .signal { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .signal i { display: block; width: 2.5px; border-radius: 1px; background: currentColor; }
+  .signal i:nth-child(1) { height: 4px; }
+  .signal i:nth-child(2) { height: 6px; }
+  .signal i:nth-child(3) { height: 9px; }
+  .signal i:nth-child(4) { height: 12px; opacity: .35; }
+  .wifi { width: 14px; height: 10px; position: relative; overflow: hidden; }
+  .wifi::before, .wifi::after { content: ""; position: absolute; left: 50%; border-radius: 50%; border: 1.7px solid currentColor; border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent; transform: translateX(-50%) rotate(45deg); }
+  .wifi::before { width: 12px; height: 12px; top: -1px; }
+  .wifi::after { width: 6px; height: 6px; top: 3px; }
+  .battery { width: 21px; height: 10px; border: 1.2px solid currentColor; border-radius: 3px; position: relative; opacity: .9; }
+  .battery::before { content: ""; position: absolute; left: 1.7px; top: 1.5px; right: 5px; bottom: 1.5px; border-radius: 1px; background: currentColor; }
+  .battery::after { content: ""; position: absolute; width: 2px; height: 4px; right: -3.4px; top: 2px; border-radius: 0 1px 1px 0; background: currentColor; opacity: .65; }
+  .topbar { position: relative; z-index: 2; flex: none; height: 44px; padding: 0 22px 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .brand .name { font-size: 16px; font-weight: 700; letter-spacing: .13em; }
+  .brand .latin { margin-left: 1px; color: var(--faint); font: italic 11px/1 Georgia, serif; letter-spacing: .02em; }
+  .top-actions { display: flex; align-items: center; gap: 11px; color: var(--muted); font-size: 12px; }
+  .permissions { padding: 8px 1px 8px 5px; }
+  .theme-btn {
+    width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer;
+    border-radius: 50%; border: 1px solid var(--theme-border); background: var(--theme-btn); color: var(--text);
+    transition: background-color .3s ease, border-color .3s ease, transform .45s cubic-bezier(.2,.7,.2,1);
+  }
+  .theme-btn:hover { background: rgba(255,255,255,.08); }
+  :root[data-theme="day"] .theme-btn:hover { background: rgba(57,35,66,.07); }
+  .theme-btn:active { transform: scale(.9) rotate(18deg); }
+  .theme-btn svg { width: 16px; height: 16px; }
+  .theme-btn .sun { display: block; }
+  .theme-btn .moon { display: none; }
+  :root[data-theme="day"] .theme-btn .sun { display: none; }
+  :root[data-theme="day"] .theme-btn .moon { display: block; }
+  .ellipsis { font: 19px/1 Georgia, serif; letter-spacing: 1px; transform: translateY(-3px); padding: 7px 0 7px 2px; }
+  .main { position: relative; z-index: 2; flex: 1; min-height: 0; padding: 0 26px; display: flex; flex-direction: column; }
+  .eyebrow { display: flex; justify-content: space-between; align-items: center; margin-top: 23px; }
+  .eyebrow .lhs { display: flex; align-items: center; gap: 8px; color: var(--accent); font: 10px/1 Georgia, serif; letter-spacing: .2em; }
+  .live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+  .eyebrow .count { color: var(--muted); font: 10px/1 Georgia, serif; letter-spacing: .16em; }
+  .hero { margin-top: 15px; }
+  .hero h1 { margin: 0; font-size: 35px; line-height: 1.44; font-weight: 600; letter-spacing: -.035em; color: var(--headline); }
+  .hero .zh { display: flex; align-items: center; gap: 10px; margin-top: 13px; color: var(--muted); font-size: 15px; line-height: 1.7; letter-spacing: .015em; }
+  .hero .zh::before { content: ""; width: 17px; height: 1px; background: var(--accent); flex: none; }
+  .wave-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 17px; }
+  .wave { width: 205px; height: 26px; display: flex; align-items: center; gap: 3px; }
+  .wave i { display: block; width: 2px; border-radius: 2px; background: linear-gradient(to top, color-mix(in srgb, var(--accent) 18%, transparent), var(--accent)); }
+  .wave-meta { color: var(--faint); font: 10px/1 Georgia, serif; letter-spacing: .13em; white-space: nowrap; }
+  .fileline { display: flex; align-items: center; gap: 11px; margin-top: 19px; padding: 14px 0 13px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .file-badge { flex: none; padding: 5px 7px; border: 1px solid color-mix(in srgb, var(--accent) 46%, transparent); border-radius: 5px; color: var(--accent); font: 10px/1 Georgia, serif; letter-spacing: .1em; }
+  .filecopy { flex: 1; min-width: 0; }
+  .filecopy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: var(--text); }
+  .filecopy span { display: block; margin-top: 4px; color: var(--faint); font-size: 9.7px; letter-spacing: .045em; }
+  .change { color: var(--muted); font-size: 11px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 42%, transparent); text-underline-offset: 4px; white-space: nowrap; }
+  .upnext { margin-top: 20px; }
+  .upnext .label { color: var(--faint); font: 10px/1 Georgia, serif; letter-spacing: .17em; }
+  .upnext .line { display: flex; align-items: flex-start; gap: 12px; margin-top: 11px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .upnext time { flex: none; width: 32px; padding-top: 2px; color: var(--faint); font: 10px/1.3 Georgia, serif; letter-spacing: .05em; }
+  .sync { margin-top: auto; padding-top: 13px; border-top: 1px solid var(--line); }
+  .sync .row1 { display: flex; align-items: center; justify-content: space-between; }
+  .sync .title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--text); }
+  .sync .title .live-dot { box-shadow: none; }
+  .switch { position: relative; width: 34px; height: 20px; border-radius: 20px; background: var(--switch-bg); border: 0; padding: 0; cursor: pointer; transition: background-color .3s ease; }
+  .switch::after { content: ""; position: absolute; width: 14px; height: 14px; right: 3px; top: 3px; border-radius: 50%; background: var(--switch-knob); transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .switch[aria-pressed="false"] { background: var(--line); }
+  .switch[aria-pressed="false"]::after { transform: translateX(-14px); background: var(--faint); }
+  .sync .sub { margin-top: 7px; padding-left: 14px; color: var(--faint); font: 10px/1.4 Georgia, serif; letter-spacing: .055em; }
+  .sync .sub b { font-weight: 400; color: var(--muted); }
+  .local-note { margin-top: 9px; color: var(--faint); font-size: 9.5px; letter-spacing: .07em; opacity: .76; }
+  .bottom { position: relative; z-index: 2; flex: none; padding: 11px 16px 0; }
+  .primary { width: 100%; height: 52px; border: 0; border-radius: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--btn-bg); color: var(--btn-ink); font: 700 14px/1 "Microsoft YaHei", "Yu Gothic", sans-serif; letter-spacing: .07em; box-shadow: 0 15px 27px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.24); cursor: pointer; transition: transform .16s ease, background-color .3s ease, color .3s ease, box-shadow .16s ease; }
+  :root[data-theme="day"] .primary { box-shadow: 0 15px 27px rgba(53,35,66,.2), inset 0 1px 0 rgba(255,255,255,.12); }
+  .primary:hover { transform: translateY(-1px); }
+  .primary:active { transform: scale(.975); box-shadow: 0 7px 14px rgba(0,0,0,.2); }
+  .primary svg { width: 18px; height: 18px; }
+  .primary .stop-label { display: none; }
+  .primary.is-running { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .primary.is-running .play-label { display: none; }
+  .primary.is-running .stop-label { display: inline; }
+  .bottomnav { position: relative; display: flex; align-items: center; justify-content: space-around; height: 56px; margin: 7px -16px 0; border-top: 1px solid var(--line); background: var(--nav-bg); transition: background-color .55s ease; }
+  .navitem { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 86px; height: 48px; border: 0; background: transparent; color: var(--faint); font: 10px/1 "Microsoft YaHei", "Yu Gothic", sans-serif; letter-spacing: .08em; cursor: pointer; position: relative; transition: color .25s ease; }
+  .navitem svg { width: 20px; height: 20px; }
+  .navitem.active { color: var(--active); }
+  .navitem.active::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: var(--active); position: absolute; top: -1px; box-shadow: 0 0 12px color-mix(in srgb, var(--active) 40%, transparent); }
+  .navitem:hover { color: var(--text); }
+  .gesture { width: 108px; height: 4px; border-radius: 4px; margin: 6px auto 0; background: color-mix(in srgb, var(--text) 30%, transparent); }
+  .toast { position: absolute; left: 50%; bottom: 124px; z-index: 4; transform: translate(-50%, 8px); padding: 8px 13px; border-radius: 999px; background: var(--headline); color: var(--bg); font-size: 11px; letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s ease; white-space: nowrap; box-shadow: 0 10px 25px rgba(0,0,0,.17); }
+  .toast.show { opacity: .96; transform: translate(-50%, 0); }
+  .pin { position: absolute; z-index: 10; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #ffb77d; color: #261626; font: 700 12px/1 "Segoe UI", sans-serif; box-shadow: 0 0 0 3px rgba(18,14,26,.8), 0 3px 7px rgba(0,0,0,.35); pointer-events: none; }
+  :root[data-theme="day"] .pin { background: #352342; color: #fff3e8; box-shadow: 0 0 0 3px rgba(248,243,233,.95), 0 3px 7px rgba(54,34,63,.25); }
+  @media (prefers-reduced-motion: no-preference) {
+    .main > * { animation: rise .55s cubic-bezier(.2,.65,.25,1) both; }
+    .main > *:nth-child(1) { animation-delay: .03s; }
+    .main > *:nth-child(2) { animation-delay: .07s; }
+    .main > *:nth-child(3) { animation-delay: .11s; }
+    .main > *:nth-child(4) { animation-delay: .15s; }
+    .main > *:nth-child(5) { animation-delay: .19s; }
+    .main > *:nth-child(6) { animation-delay: .23s; }
+    .bottom { animation: rise .55s cubic-bezier(.2,.65,.25,1) .22s both; }
+  }
+  html.static .main > *, html.static .bottom { animation: none !important; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .55s; animation-timing-function: ease; }
+</style>
+</head>
+<body>
+<div class="screen" id="screen">
+  <div class="bg night"></div><div class="bg day"></div>
+  <div class="record"></div><div class="orbit"></div>
+  <div class="ghost-index">03</div>
+
+  <div class="statusbar">
+    <span>23:48</span>
+    <div class="status-icons">
+      <div class="signal"><i></i><i></i><i></i><i></i></div><div class="wifi"></div><div class="battery"></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand"><img src="../assets/cat.png" alt=""><span class="name">幕读</span><span class="latin">LrcHud</span></div>
+    <div class="top-actions">
+      <span class="permissions">权限</span>
+      <button class="theme-btn" id="themeToggle" type="button" aria-label="切换白昼或夜间主题" title="切换白昼 / 夜间">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.6" stroke="currentColor" stroke-width="1.5"/><path d="M12 2.7v2.1M12 19.2v2.1M2.7 12h2.1M19.2 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.8 14.8A8.2 8.2 0 0 1 9.2 4.2a8.3 8.3 0 1 0 10.6 10.6Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="ellipsis">···</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="eyebrow"><div class="lhs"><span class="live-dot"></span><span>NOW PLAYING</span></div><span class="count">03 — 42</span></div>
+    <section class="hero">
+      <h1 lang="ja">今夜も、<br>声のそばにいて。</h1>
+      <div class="zh">今晚，也想留在你的声音身旁。</div>
+    </section>
+    <div class="wave-row"><div class="wave" id="wave"></div><span class="wave-meta">00:42 — 03:21</span></div>
+    <section class="fileline">
+      <span class="file-badge">LRC</span>
+      <div class="filecopy"><strong>01_星降る夜.lrc</strong><span>UTF-8 · 42 行 · 偏移 0 ms</span></div>
+      <span class="change">更换</span>
+    </section>
+    <section class="upnext">
+      <div class="label">接下来 / UP NEXT</div>
+      <div class="line"><time>03:12</time><span lang="ja">星が静かに降る</span></div>
+      <div class="line"><time>03:19</time><span lang="ja">夜が明けるまで、このままで。</span></div>
+    </section>
+    <section class="sync">
+      <div class="row1"><div class="title"><span class="live-dot"></span><span>实时同步</span></div><button class="switch" id="syncSwitch" type="button" aria-label="实时同步" aria-pressed="true"></button></div>
+      <div class="sub"><b>DLsite Sound</b> · 夜の深呼吸</div>
+      <div class="local-note">本地读取 · 不使用网络</div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <button class="primary" id="primaryBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5v5M9 7v10M13 4.5v15M17 8v8M21 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="play-label">显示悬浮字幕</span><span class="stop-label">停止悬浮字幕</span>
+    </button>
+    <nav class="bottomnav" aria-label="主导航">
+      <button class="navitem active" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none"><path d="M4.5 5.5h15v11.8h-6.4L9 20v-2.7H4.5V5.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 9.4h8M8 12.7h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>字幕</span></button>
+      <button class="navitem" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M3.7 7.8a2 2 0 0 1 2-1.8h4.2l1.8 2h5.8a2 2 0 0 1 2 2v6.6a2 2 0 0 1-2 2H5.7a2 2 0 0 1-2-2V7.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>作品</span></button>
+      <button class="navitem" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h5M13 7h7M4 17h9M17 17h3M10.5 4.4v5.2M14.5 14.4v5.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>设置</span></button>
+    </nav>
+    <div class="gesture"></div>
+  </footer>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script>
+  (() => {
+    const params = new URLSearchParams(location.search);
+    const html = document.documentElement;
+    const wave = document.getElementById('wave');
+    for (let i = 0; i < 34; i += 1) {
+      const bar = document.createElement('i');
+      const envelope = 0.24 + 0.76 * Math.abs(Math.sin((i / 33) * Math.PI * 1.55 + 0.2));
+      const value = 4 + (Math.abs(Math.sin(i * 0.73 + 0.8)) * 0.68 + Math.abs(Math.sin(i * 0.21 + 1.4)) * 0.32) * 22 * envelope;
+      bar.style.height = `${Math.max(4, Math.min(26, value)).toFixed(1)}px`;
+      bar.style.opacity = `${0.42 + 0.52 * envelope}`;
+      wave.appendChild(bar);
+    }
+    const toast = document.getElementById('toast');
+    let toastTimer;
+    const say = (message) => {
+      toast.textContent = message; toast.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
+    };
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = html.dataset.theme === 'night' ? 'day' : 'night';
+      const applyTheme = () => {
+        html.dataset.theme = next;
+        document.body.style.background = next === 'day' ? '#f3ede3' : '#100c18';
+      };
+      if (document.startViewTransition) document.startViewTransition(applyTheme); else applyTheme();
+    });
+    const sw = document.getElementById('syncSwitch');
+    sw.addEventListener('click', () => {
+      const next = sw.getAttribute('aria-pressed') !== 'true';
+      sw.setAttribute('aria-pressed', String(next));
+      say(next ? '实时同步已开启' : '实时同步已关闭');
+    });
+    const primary = document.getElementById('primaryBtn');
+    primary.addEventListener('click', () => {
+      const next = !primary.classList.contains('is-running');
+      primary.classList.toggle('is-running', next);
+      say(next ? '悬浮字幕已开启' : '悬浮字幕已停止');
+    });
+    const navItems = Array.from(document.querySelectorAll('.navitem'));
+    navItems.forEach((item) => item.addEventListener('click', () => {
+      navItems.forEach((other) => { other.classList.toggle('active', other === item); other.removeAttribute('aria-current'); });
+      item.setAttribute('aria-current', 'page');
+      const name = item.textContent.trim();
+      if (name !== '字幕') say(`${name}页 · 样张仅示意`);
+    }));
+    if (params.get('annotate') === '1') {
+      const screen = document.getElementById('screen');
+      const addPin = (selector, number, left, top) => {
+        const target = document.querySelector(selector);
+        if (!target) return;
+        const rect = target.getBoundingClientRect();
+        const pin = document.createElement('span');
+        pin.className = 'pin'; pin.textContent = String(number);
+        pin.style.left = `${Math.round(left(rect) - 11)}px`;
+        pin.style.top = `${Math.round(top(rect) - 11)}px`;
+        screen.appendChild(pin);
+      };
+      addPin('.permissions', 1, (r) => r.left - 4, (r) => r.top - 4);
+      addPin('#themeToggle', 2, (r) => r.right - 6, (r) => r.bottom + 4);
+      addPin('.ellipsis', 3, (r) => r.right - 8, (r) => r.bottom + 2);
+      addPin('.fileline .change', 4, (r) => r.left - 2, (r) => r.top - 5);
+      addPin('#syncSwitch', 5, (r) => r.left - 10, (r) => r.top - 1);
+      addPin('#primaryBtn', 6, (r) => r.right - 17, (r) => r.top - 3);
+      addPin('.bottomnav', 7, (r) => r.left + 18, (r) => r.top + 18);
+    }
+  })();
+</script>
+</body>
+</html>

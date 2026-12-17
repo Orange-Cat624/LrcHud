@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1500, initial-scale=1">
+<title>LrcHud V2 · 按钮位置与外观逻辑</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1500px; height: 1110px; overflow: hidden; }
+  body { color: #2e1e35; font-family: "Microsoft YaHei", "Yu Gothic", sans-serif; -webkit-font-smoothing: antialiased; background: radial-gradient(850px 500px at 93% -15%, rgba(203,126,78,.14), transparent 65%), linear-gradient(135deg,#eee7dc 0%,#e7dfd3 100%); }
+  .board { position: relative; width: 1500px; height: 1110px; padding: 43px 58px 0; overflow: hidden; }
+  .board::before { content: ""; position: absolute; width: 570px; height: 570px; border: 1px solid rgba(70,40,78,.075); border-radius: 50%; right: -330px; top: -360px; box-shadow: inset 0 0 0 42px rgba(75,49,87,.026), inset 0 0 0 43px rgba(75,49,87,.046); }
+  header { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; }
+  .kicker { margin-bottom: 12px; color: #ad6338; font: 13px/1 Georgia, serif; letter-spacing: .19em; }
+  h1 { margin: 0; color: #2c1b33; font-size: 43px; line-height: 1.2; font-weight: 700; letter-spacing: -.045em; }
+  .sub { margin: 13px 0 0 1px; color: #726178; font-size: 15px; letter-spacing: .02em; }
+  .meta { padding-bottom: 4px; text-align: right; color: #8d7b92; font: 12px/1.8 Georgia, "Microsoft YaHei", serif; letter-spacing: .045em; }
+  .meta strong { display: block; color: #503c58; font-weight: 400; font-size: 13px; letter-spacing: .11em; }
+  .content { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 55px; margin-top: 27px; }
+  .phone { flex: none; width: 390px; padding: 4px; border-radius: 29px; background: #1b1421; box-shadow: 0 27px 40px -22px rgba(53,28,55,.55), inset 0 2px 0 rgba(255,255,255,.16); }
+  .phone img { display: block; width: 382px; height: auto; border-radius: 25px; }
+  .legend { flex: 1; min-width: 0; padding-top: 2px; }
+  .legend h2 { margin: 0 0 5px; color: #2c1b33; font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+  .intro { margin: 0 0 15px; color: #75647a; font-size: 12.5px; line-height: 1.6; letter-spacing: .01em; }
+  .rule { border-top: 1px solid rgba(70,45,82,.17); }
+  .item { display: grid; grid-template-columns: 30px 118px 1fr; align-items: baseline; column-gap: 10px; padding: 9px 0 8px; border-bottom: 1px solid rgba(70,45,82,.12); }
+  .num { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%; background: #352342; color: #fff2e4; font: 700 12px/1 "Segoe UI", sans-serif; transform: translateY(4px); }
+  .item b { color: #2b1b33; font-size: 13.5px; font-weight: 700; letter-spacing: .015em; }
+  .item span { color: #66566e; font-size: 12.5px; line-height: 1.55; }
+  .appearance { display: flex; align-items: center; flex-wrap: wrap; gap: 11px 18px; margin-top: 16px; padding: 14px 17px; border-radius: 18px; border: 1px solid rgba(65,39,76,.14); background: rgba(250,246,238,.5); }
+  .appearance-title { width: 100%; color: #513d59; font-size: 11px; letter-spacing: .14em; font-family: Georgia, "Microsoft YaHei", serif; }
+  .seg { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border-radius: 11px; background: #e3d9cc; }
+  .seg span { display: inline-flex; align-items: center; justify-content: center; min-width: 66px; height: 31px; border-radius: 8px; color: #76657c; font-size: 12px; }
+  .seg .on { background: #352342; color: #fff5e9; box-shadow: 0 2px 6px rgba(45,23,51,.19); }
+  .appearance small { flex: 1; min-width: 300px; color: #806f85; font-size: 11.5px; line-height: 1.5; }
+  .footnote { position: relative; z-index: 1; margin-top: 14px; padding: 0 3px; color: #8c7b90; font-size: 11px; letter-spacing: .035em; }
+  .footnote b { color: #59455f; font-weight: 600; }
+  .footnote .sep { margin: 0 8px; color: #b09aa9; }
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <div>
+      <div class="kicker">LRCHUD · V2 INTERACTION MAP</div>
+      <h1>主要操作交给拇指，管理项退到该在的地方。</h1>
+      <p class="sub">以「唱片内页」为例标出位置：两种视觉方向都按这套原则排布；同一方向换白昼 / 夜间不会换位置。</p>
+    </div>
+    <div class="meta"><strong>按钮位置 · 主题逻辑 · 以方向 A 为例</strong>2026.12.18 · 视觉试样，未修改 App</div>
+  </header>
+
+  <div class="content">
+    <div class="phone"><img src="editorial-night-annotated.png" alt="LrcHud 首页按钮位置标注"></div>
+
+    <section class="legend">
+      <h2>为什么这样放</h2>
+      <p class="intro">高频动作在一屏内、在拇指能碰到的地方；低频的管理和说明收进右上角。主按钮只留一个。</p>
+      <div class="rule"></div>
+      <div class="item"><span class="num">1</span><b>权限</b><span>右上角保留文字入口，方便查状态和补授权。权限关闭时，主操作还会给出下一步，不会静默失败。</span></div>
+      <div class="item"><span class="num">2</span><b>主题切换</b><span>太阳 / 月亮圆钮。单手一点切换「白昼 / 夜间」；图标旋转，整屏约 0.55 秒交叉淡化。</span></div>
+      <div class="item"><span class="num">3</span><b>更多</b><span>教程、连接测试、关于等低频项收在 <code>···</code> 里，不跟主操作抢位置。</span></div>
+      <div class="item"><span class="num">4</span><b>更换字幕</b><span>贴着当前字幕文件名，看错了、选错了立刻能换，不用进设置。</span></div>
+      <div class="item"><span class="num">5</span><b>实时同步</b><span>和当前来源放同一块，右侧独立开关；常用，一次可达，不需要先打开菜单。</span></div>
+      <div class="item"><span class="num">6</span><b>显示 / 停止悬浮字幕</b><span>固定在底部导航上方，全宽，暖橘（夜间）或深紫（白昼）是唯一主按钮。开启后同一位置变为描边的「停止悬浮字幕」。</span></div>
+      <div class="item"><span class="num">7</span><b>字幕 · 作品 · 设置</b><span>三个一级页面固定为底部导航，每项 86×48dp，比旧版散落在角落的小文字链接更容易发现。</span></div>
+
+      <div class="appearance">
+        <div class="appearance-title">A P P E A R A N C E / 外观</div>
+        <div class="seg"><span class="on">自动</span><span>白昼</span><span>夜间</span></div>
+        <small>推荐默认「自动」：跟随系统深浅色。手动选白昼或夜间后以手动为准；想回到自动，在「设置 → 外观」选回。</small>
+      </div>
+    </section>
+  </div>
+
+  <footer class="footnote"><b>二级页面同原则：</b>作品页「添加作品」在右上、卡片主按钮是「跟随播放」，改名/封面/重扫/删除归入卡片 <code>···</code>；设置里的返回在左上，主操作仍靠右下。 <span class="sep">·</span> 数字位置与样式以选定方案后的实现为准。</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1500, initial-scale=1">
+<title>LrcHud V2 · 白昼与夜间方案</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1500px; height: 1080px; overflow: hidden; }
+  body { color: #2e1e35; font-family: "Microsoft YaHei", "Yu Gothic", sans-serif; -webkit-font-smoothing: antialiased; background: radial-gradient(860px 520px at 92% -12%, rgba(203,126,78,.14), transparent 65%), linear-gradient(135deg,#eee7dc 0%,#e7dfd3 100%); }
+  .board { position: relative; width: 1500px; height: 1080px; padding: 43px 56px 0; overflow: hidden; }
+  .board::before { content: ""; position: absolute; width: 610px; height: 610px; border: 1px solid rgba(70,40,78,.075); border-radius: 50%; right: -320px; top: -330px; box-shadow: inset 0 0 0 44px rgba(75,49,87,.026), inset 0 0 0 45px rgba(75,49,87,.046); }
+  header { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 3px; }
+  .kicker { margin-bottom: 12px; color: #ad6338; font: 13px/1 Georgia, serif; letter-spacing: .19em; }
+  h1 { margin: 0; color: #2c1b33; font-size: 45px; line-height: 1.18; font-weight: 700; letter-spacing: -.045em; }
+  .sub { margin: 12px 0 0 1px; color: #726178; font-size: 14px; letter-spacing: .02em; }
+  .meta { padding-bottom: 3px; text-align: right; color: #8d7b92; font: 12px/1.8 Georgia, "Microsoft YaHei", serif; letter-spacing: .045em; }
+  .meta strong { display: block; color: #503c58; font-weight: 400; font-size: 13px; letter-spacing: .11em; }
+  .groups { position: relative; z-index: 1; display: flex; justify-content: center; gap: 58px; margin-top: 24px; }
+  .group { width: 660px; }
+  .grouphead { display: flex; align-items: flex-start; gap: 12px; height: 68px; padding: 0 4px; }
+  .letter { flex: none; width: 35px; height: 35px; border-radius: 50%; display: grid; place-items: center; background: #362444; color: #f8f0e4; font: italic 18px/1 Georgia, serif; margin-top: 1px; }
+  .group.b .letter { background: #1a1429; color: #f5b17d; }
+  .gname { margin: 0; color: #2c1b33; font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: .03em; }
+  .gtag { margin: 6px 0 0; color: #7e6d84; font-size: 12.5px; line-height: 1.45; }
+  .pair { display: flex; gap: 18px; }
+  .shotbox { width: 310px; flex: none; }
+  .label { display: flex; align-items: center; gap: 9px; height: 24px; margin: 0 3px 7px; color: #6d5d72; font: 11px/1 Georgia, "Microsoft YaHei", serif; letter-spacing: .05em; }
+  .badge { display: inline-grid; place-items: center; padding: 4px 7px; border-radius: 999px; background: #2b1d36; color: #f9f1e5; font: 9px/1 "Microsoft YaHei", "Yu Gothic", sans-serif; letter-spacing: .06em; }
+  .badge.day { background: #c87d4e; color: #fff8f0; }
+  .shot { padding: 4px; border-radius: 26px; background: #1b1421; box-shadow: 0 25px 34px -23px rgba(53,28,55,.54), 0 2px 0 rgba(255,255,255,.18) inset; }
+  .shot.day { background: #c8bdb0; box-shadow: 0 25px 34px -23px rgba(71,49,59,.35), 0 2px 0 rgba(255,255,255,.45) inset; }
+  .shot img { display: block; width: 302px; height: auto; border-radius: 22px; }
+  footer { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin-top: 22px; padding: 0 6px; color: #87768b; font-size: 11px; letter-spacing: .05em; }
+  footer b { color: #56435e; font: 400 12px/1 Georgia, serif; letter-spacing: .11em; }
+  footer .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin: 0 7px 1px 0; background: #c97c4e; }
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <div>
+      <div class="kicker">LRCHUD · UI DIRECTIONS / ROUND 2</div>
+      <h1>同一套操作，日夜双生。</h1>
+      <p class="sub">两种气质都遵循同一套按钮位置原则：常用动作在拇指区，低频管理在右上；每种方向的白昼与夜间位置一致。</p>
+    </div>
+    <div class="meta"><strong>V2 · 白昼 / 夜间 / 跟随系统</strong>2026.12.18 · 视觉试样，未修改 App</div>
+  </header>
+
+  <section class="groups">
+    <article class="group a">
+      <div class="grouphead">
+        <div class="letter">A</div>
+        <div><h2 class="gname">唱片内页</h2><p class="gtag">左对齐的编辑感、波形、字幕文件与“接下来”；像一张唱片内页。</p></div>
+      </div>
+      <div class="pair">
+        <div class="shotbox">
+          <div class="label"><span class="badge">夜间</span>夜色唱片</div>
+          <div class="shot night"><img src="editorial-night.png" alt="唱片内页 夜间"></div>
+        </div>
+        <div class="shotbox">
+          <div class="label"><span class="badge day">白昼</span>月白纸页</div>
+          <div class="shot day"><img src="editorial-day.png" alt="唱片内页 白昼"></div>
+        </div>
+      </div>
+    </article>
+    <article class="group b">
+      <div class="grouphead">
+        <div class="letter">B</div>
+        <div><h2 class="gname">微光舞台</h2><p class="gtag">居中的歌词舞台、柔和光晕与同心圆；更像正在聆听的现场。</p></div>
+      </div>
+      <div class="pair">
+        <div class="shotbox">
+          <div class="label"><span class="badge">夜间</span>深夜电台</div>
+          <div class="shot night"><img src="stage-night.png" alt="微光舞台 夜间"></div>
+        </div>
+        <div class="shotbox">
+          <div class="label"><span class="badge day">白昼</span>晨光舞台</div>
+          <div class="shot day"><img src="stage-day.png" alt="微光舞台 白昼"></div>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <footer>
+    <div><span class="dot"></span>同一方向的白昼 / 夜间共用按钮位置；两种方向都遵循同一套操作原则。截图内容为虚构样例。</div>
+    <div><b>LrcHud / 幕读</b></div>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>幕读 UI 概念 A · 夜色唱片</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body { background: #110d19; }
+  .screen {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #f4eef8;
+    font-family: "Microsoft YaHei", "Yu Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(110% 78% at 106% -8%, rgba(157, 109, 216, .24), transparent 58%),
+      radial-gradient(90% 70% at -15% 108%, rgba(232, 141, 76, .12), transparent 60%),
+      #120e1a;
+  }
+  .record {
+    position: absolute;
+    width: 540px;
+    height: 540px;
+    right: -310px;
+    top: -178px;
+    border-radius: 50%;
+    border: 1px solid rgba(243, 225, 255, .08);
+    background: repeating-radial-gradient(circle at center, rgba(255,255,255,.026) 0 1px, transparent 1px 17px);
+    opacity: .7;
+    pointer-events: none;
+  }
+  .record::after {
+    content: "";
+    position: absolute;
+    width: 9px; height: 9px; border-radius: 50%;
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    background: #f0b17f;
+    box-shadow: 0 0 24px rgba(240,177,127,.5);
+    opacity: .85;
+  }
+  .ghost-index {
+    position: absolute;
+    right: 20px;
+    top: 185px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 128px;
+    line-height: 1;
+    letter-spacing: -.08em;
+    color: rgba(255,255,255,.027);
+    pointer-events: none;
+  }
+  .statusbar {
+    position: relative; z-index: 2; flex: none;
+    height: 44px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    font: 600 12px/1 "Segoe UI", sans-serif;
+    letter-spacing: .02em;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; color: rgba(244,238,248,.9); }
+  .signal { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .signal i { display: block; width: 2.5px; border-radius: 1px; background: currentColor; }
+  .signal i:nth-child(1) { height: 4px; }
+  .signal i:nth-child(2) { height: 6px; }
+  .signal i:nth-child(3) { height: 9px; }
+  .signal i:nth-child(4) { height: 12px; opacity: .35; }
+  .wifi {
+    width: 14px; height: 10px; position: relative; overflow: hidden;
+  }
+  .wifi::before, .wifi::after {
+    content: ""; position: absolute; left: 50%; border-radius: 50%;
+    border: 1.7px solid currentColor; border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent;
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .wifi::before { width: 12px; height: 12px; top: -1px; }
+  .wifi::after { width: 6px; height: 6px; top: 3px; }
+  .battery {
+    width: 21px; height: 10px; border: 1.2px solid currentColor; border-radius: 3px; position: relative; opacity: .9;
+  }
+  .battery::before { content: ""; position: absolute; left: 1.7px; top: 1.5px; right: 5px; bottom: 1.5px; border-radius: 1px; background: currentColor; }
+  .battery::after { content: ""; position: absolute; width: 2px; height: 4px; right: -3.4px; top: 2px; border-radius: 0 1px 1px 0; background: currentColor; opacity: .65; }
+  .topbar {
+    position: relative; z-index: 2; flex: none;
+    height: 42px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand img { width: 27px; height: 27px; border-radius: 50%; object-fit: cover; }
+  .brand .name { font-size: 16px; font-weight: 700; letter-spacing: .13em; }
+  .brand .latin { margin-left: 1px; font: italic 11px/1 Georgia, serif; color: #9e8aab; letter-spacing: .02em; }
+  .top-actions { display: flex; align-items: center; gap: 15px; color: #b4a2c1; font-size: 12px; }
+  .ellipsis { font: 19px/1 Georgia, serif; letter-spacing: 1px; transform: translateY(-3px); }
+  .main { position: relative; z-index: 2; flex: 1; min-height: 0; padding: 0 26px; display: flex; flex-direction: column; }
+  .eyebrow { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; }
+  .eyebrow .lhs { display: flex; align-items: center; gap: 8px; color: #e2a473; font: 10px/1 Georgia, serif; letter-spacing: .2em; }
+  .live-dot { width: 5px; height: 5px; border-radius: 50%; background: #f1ac73; box-shadow: 0 0 0 4px rgba(241,172,115,.11); }
+  .eyebrow .count { font: 10px/1 Georgia, serif; letter-spacing: .16em; color: #b7a3c5; }
+  .hero { margin-top: 17px; }
+  .hero h1 { margin: 0; font-size: 36px; line-height: 1.43; font-weight: 600; letter-spacing: -.035em; color: #fdf8ff; }
+  .hero .zh { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #cbbcd6; font-size: 15px; line-height: 1.7; letter-spacing: .015em; }
+  .hero .zh::before { content: ""; width: 17px; height: 1px; background: #e9aa77; flex: none; }
+  .wave-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }
+  .wave { width: 205px; height: 27px; display: flex; align-items: center; gap: 3px; }
+  .wave i { display: block; width: 2px; border-radius: 2px; background: linear-gradient(to top, rgba(239,170,112,.18), #eaa873); }
+  .wave-meta { color: #8e7d9b; font: 10px/1 Georgia, serif; letter-spacing: .13em; white-space: nowrap; }
+  .fileline { display: flex; align-items: center; gap: 11px; margin-top: 22px; padding: 15px 0 14px; border-top: 1px solid rgba(218,193,243,.16); border-bottom: 1px solid rgba(218,193,243,.16); }
+  .file-badge { flex: none; padding: 5px 7px; border: 1px solid rgba(201,167,255,.3); border-radius: 5px; color: #d4b8ff; font: 10px/1 Georgia, serif; letter-spacing: .1em; }
+  .filecopy { flex: 1; min-width: 0; }
+  .filecopy strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: #e9e0f1; }
+  .filecopy span { display: block; margin-top: 4px; color: #9583a2; font-size: 9.7px; letter-spacing: .045em; }
+  .change { color: #d8c9e3; font-size: 11px; text-decoration: underline; text-decoration-color: rgba(216,201,227,.35); text-underline-offset: 4px; white-space: nowrap; }
+  .upnext { margin-top: 22px; }
+  .upnext .label { color: #896f9c; font: 10px/1 Georgia, serif; letter-spacing: .17em; }
+  .upnext .line { display: flex; align-items: flex-start; gap: 12px; margin-top: 12px; color: #9d8da9; font-size: 12.5px; line-height: 1.45; }
+  .upnext time { flex: none; width: 32px; padding-top: 2px; color: #796987; font: 10px/1.3 Georgia, serif; letter-spacing: .05em; }
+  .sync { margin-top: auto; margin-bottom: 16px; padding-top: 15px; border-top: 1px solid rgba(218,193,243,.15); }
+  .sync .row1 { display: flex; align-items: center; justify-content: space-between; }
+  .sync .title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: #ede5f3; }
+  .sync .title .live-dot { box-shadow: none; }
+  .switch { position: relative; width: 34px; height: 20px; border-radius: 20px; background: #eab07d; }
+  .switch::after { content: ""; position: absolute; width: 14px; height: 14px; right: 3px; top: 3px; border-radius: 50%; background: #1b1122; }
+  .sync .sub { margin-top: 8px; padding-left: 14px; color: #9786a4; font: 10px/1.4 Georgia, serif; letter-spacing: .055em; }
+  .sync .sub b { font-weight: 400; color: #b9a5c8; }
+  .footer { position: relative; z-index: 2; flex: none; padding: 0 26px 0; }
+  .primary { width: 100%; height: 54px; border: 0; border-radius: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #efb17d; color: #211524; font: 700 14px/1 "Microsoft YaHei", "Yu Gothic", sans-serif; letter-spacing: .07em; box-shadow: 0 16px 28px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.25); }
+  .primary svg { width: 18px; height: 18px; }
+  .links { display: flex; justify-content: center; gap: 22px; margin-top: 15px; color: #b9a7c6; font-size: 11px; letter-spacing: .02em; }
+  .links span { white-space: nowrap; }
+  .links .sep { color: #665672; }
+  .privacy { margin-top: 13px; text-align: center; color: #766785; font-size: 9.5px; letter-spacing: .08em; }
+  .gesture { width: 108px; height: 4px; border-radius: 4px; margin: 12px auto 0; background: rgba(255,255,255,.3); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="record"></div>
+  <div class="ghost-index">03</div>
+
+  <div class="statusbar">
+    <span>23:48</span>
+    <div class="status-icons">
+      <div class="signal"><i></i><i></i><i></i><i></i></div>
+      <div class="wifi"></div>
+      <div class="battery"></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/cat.png" alt="">
+      <span class="name">幕读</span>
+      <span class="latin">LrcHud</span>
+    </div>
+    <div class="top-actions"><span>权限</span><span class="ellipsis">···</span></div>
+  </header>
+
+  <main class="main">
+    <div class="eyebrow">
+      <div class="lhs"><span class="live-dot"></span><span>NOW PLAYING</span></div>
+      <span class="count">03 — 42</span>
+    </div>
+
+    <section class="hero">
+      <h1 lang="ja">今夜も、<br>声のそばにいて。</h1>
+      <div class="zh">今晚，也想留在你的声音身旁。</div>
+    </section>
+
+    <div class="wave-row">
+      <div class="wave" id="waveA"></div>
+      <span class="wave-meta">00:42 — 03:21</span>
+    </div>
+
+    <section class="fileline">
+      <span class="file-badge">LRC</span>
+      <div class="filecopy"><strong>01_星降る夜.lrc</strong><span>UTF-8 · 42 行 · 偏移 0 ms</span></div>
+      <span class="change">更换</span>
+    </section>
+
+    <section class="upnext">
+      <div class="label">接下来 / UP NEXT</div>
+      <div class="line"><time>03:12</time><span lang="ja">星が静かに降る</span></div>
+      <div class="line"><time>03:19</time><span lang="ja">夜が明けるまで、このままで。</span></div>
+    </section>
+
+    <section class="sync">
+      <div class="row1">
+        <div class="title"><span class="live-dot"></span><span>实时同步</span></div>
+        <div class="switch" aria-label="实时同步已开启"></div>
+      </div>
+      <div class="sub"><b>DLsite Sound</b> · 夜の深呼吸</div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <button class="primary" type="button">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5v5M9 7v10M13 4.5v15M17 8v8M21 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      显示悬浮字幕
+    </button>
+    <div class="links"><span>作品字幕夹</span><span class="sep">·</span><span>悬浮设置</span><span class="sep">·</span><span>更多</span></div>
+    <div class="privacy">本地读取 · 不使用网络</div>
+    <div class="gesture"></div>
+  </footer>
+</div>
+<script>
+  (() => {
+    const wave = document.getElementById('waveA');
+    for (let i = 0; i < 34; i += 1) {
+      const bar = document.createElement('i');
+      const envelope = 0.24 + 0.76 * Math.abs(Math.sin((i / 33) * Math.PI * 1.55 + 0.2));
+      const value = 4 + (Math.abs(Math.sin(i * 0.73 + 0.8)) * 0.68 + Math.abs(Math.sin(i * 0.21 + 1.4)) * 0.32) * 22 * envelope;
+      bar.style.height = `${Math.max(4, Math.min(26, value)).toFixed(1)}px`;
+      bar.style.opacity = `${0.42 + 0.52 * envelope}`;
+      wave.appendChild(bar);
+    }
+  })();
+</script>
+</body>
+</html>

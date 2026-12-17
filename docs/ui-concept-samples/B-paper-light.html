@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>幕读 UI 概念 B · 月白纸页</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body { background: #f3ede3; }
+  :root {
+    --paper: #f3ede3;
+    --ink: #2c1c33;
+    --muted: #74647c;
+    --faint: #9c8ca2;
+    --line: rgba(55, 35, 59, .16);
+    --orange: #b96836;
+    --plum: #352342;
+    --lavender: #e6ddec;
+  }
+  .screen {
+    position: relative;
+    width: 390px;
+    height: 844px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: "Microsoft YaHei", "Yu Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(circle at 18% 31%, rgba(81, 53, 89, .032) 0 1px, transparent 1.6px),
+      radial-gradient(circle at 72% 64%, rgba(81, 53, 89, .026) 0 1px, transparent 1.6px),
+      linear-gradient(155deg, #f8f3e9 0%, #f0e9dd 100%);
+    background-size: 47px 53px, 61px 67px, 100% 100%;
+  }
+  .orbit {
+    position: absolute;
+    width: 345px;
+    height: 345px;
+    right: -186px;
+    top: -135px;
+    border-radius: 50%;
+    border: 1px solid rgba(75, 46, 83, .09);
+    box-shadow: inset 0 0 0 28px rgba(106, 75, 119, .022), inset 0 0 0 29px rgba(75, 46, 83, .045);
+    pointer-events: none;
+  }
+  .watermark {
+    position: absolute;
+    right: 5px;
+    top: 170px;
+    font: italic 205px/1 Georgia, "Times New Roman", serif;
+    color: rgba(67, 41, 76, .045);
+    letter-spacing: -.12em;
+    pointer-events: none;
+  }
+  .statusbar {
+    position: relative; z-index: 2; flex: none;
+    height: 44px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--ink);
+    font: 600 12px/1 "Segoe UI", sans-serif;
+    letter-spacing: .02em;
+  }
+  .status-icons { display: flex; align-items: center; gap: 6px; }
+  .signal { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .signal i { display: block; width: 2.5px; border-radius: 1px; background: currentColor; }
+  .signal i:nth-child(1) { height: 4px; }
+  .signal i:nth-child(2) { height: 6px; }
+  .signal i:nth-child(3) { height: 9px; }
+  .signal i:nth-child(4) { height: 12px; opacity: .35; }
+  .wifi { width: 14px; height: 10px; position: relative; overflow: hidden; }
+  .wifi::before, .wifi::after { content: ""; position: absolute; left: 50%; border-radius: 50%; border: 1.7px solid currentColor; border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent; transform: translateX(-50%) rotate(45deg); }
+  .wifi::before { width: 12px; height: 12px; top: -1px; }
+  .wifi::after { width: 6px; height: 6px; top: 3px; }
+  .battery { width: 21px; height: 10px; border: 1.2px solid currentColor; border-radius: 3px; position: relative; opacity: .9; }
+  .battery::before { content: ""; position: absolute; left: 1.7px; top: 1.5px; right: 5px; bottom: 1.5px; border-radius: 1px; background: currentColor; }
+  .battery::after { content: ""; position: absolute; width: 2px; height: 4px; right: -3.4px; top: 2px; border-radius: 0 1px 1px 0; background: currentColor; opacity: .65; }
+  .topbar { position: relative; z-index: 2; flex: none; height: 42px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand img { width: 29px; height: 29px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgba(78, 51, 86, .12); }
+  .brand .name { font-size: 16px; font-weight: 700; letter-spacing: .13em; }
+  .brand .latin { margin-left: 1px; color: #8d7994; font: italic 11px/1 Georgia, serif; }
+  .top-actions { display: flex; align-items: center; gap: 15px; color: var(--muted); font-size: 12px; }
+  .ellipsis { font: 19px/1 Georgia, serif; letter-spacing: 1px; transform: translateY(-3px); }
+  .main { position: relative; z-index: 2; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 27px; }
+  .folio { display: flex; align-items: center; justify-content: space-between; margin-top: 26px; }
+  .folio .left { display: flex; align-items: center; gap: 10px; color: var(--orange); font: 10px/1 Georgia, serif; letter-spacing: .18em; }
+  .folio .line { width: 30px; height: 1px; background: rgba(185, 104, 54, .45); }
+  .folio .right { color: var(--faint); font: 10px/1 Georgia, serif; letter-spacing: .15em; }
+  .poem { margin-top: 56px; text-align: center; }
+  .poem h1 { margin: 0; color: #2a1932; font-size: 38px; font-weight: 700; line-height: 1.46; letter-spacing: -.04em; }
+  .poem .zh { margin-top: 19px; color: #75627d; font-size: 16px; line-height: 1.7; letter-spacing: .035em; }
+  .ornament { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 32px; }
+  .ornament .rule { width: 29px; height: 1px; background: rgba(71, 43, 81, .25); }
+  .ornament .diamond { width: 4px; height: 4px; background: var(--orange); transform: rotate(45deg); }
+  .breath { flex: 1; min-height: 24px; }
+  .fileblock { flex: none; padding-bottom: 19px; border-bottom: 1px solid var(--line); }
+  .eyekicker { display: block; color: var(--faint); font: 9.5px/1 Georgia, serif; letter-spacing: .16em; }
+  .filehead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .filetitle { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+  .filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; letter-spacing: .015em; }
+  .filebadge { flex: none; padding: 4px 6px; border: 1px solid rgba(69, 45, 78, .25); border-radius: 4px; color: #5e4968; font: 9px/1 Georgia, serif; letter-spacing: .09em; }
+  .filechange { flex: none; color: var(--orange); font-size: 11px; text-decoration: underline; text-decoration-color: rgba(185, 104, 54, .45); text-underline-offset: 4px; }
+  .filemeta { margin-top: 7px; color: var(--faint); font-size: 10px; letter-spacing: .04em; }
+  .syncblock { flex: none; padding-top: 17px; }
+  .sync-top { display: flex; align-items: center; justify-content: space-between; }
+  .sync-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .orange-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 4px rgba(185,104,54,.10); }
+  .switch { position: relative; width: 38px; height: 22px; border-radius: 22px; background: var(--plum); }
+  .switch::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; right: 3px; top: 3px; background: #fbf4ea; }
+  .sync-sub { margin-top: 8px; padding-left: 14px; color: var(--muted); font: 10px/1.45 Georgia, "Microsoft YaHei", serif; letter-spacing: .025em; }
+  .sync-sub b { color: #4c3a58; font-weight: 600; }
+  .footer { position: relative; z-index: 2; flex: none; padding: 15px 27px 0; }
+  .primary { width: 100%; height: 54px; border: 0; border-radius: 15px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px 0 21px; background: var(--plum); color: #fbf5eb; font: 600 14px/1 "Microsoft YaHei", "Yu Gothic", sans-serif; letter-spacing: .07em; box-shadow: 0 15px 27px rgba(59,32,66,.19), inset 0 1px 0 rgba(255,255,255,.11); }
+  .primary .symbol { display: flex; align-items: center; gap: 10px; }
+  .primary svg { width: 18px; height: 18px; }
+  .primary .arrow { font: 19px/1 Georgia, serif; color: #eaa877; }
+  .links { display: flex; justify-content: center; gap: 22px; margin-top: 15px; color: #6a5875; font-size: 11px; letter-spacing: .02em; }
+  .links .sep { color: #b6a7b9; }
+  .privacy { margin-top: 13px; text-align: center; color: #9b8ba0; font-size: 9.5px; letter-spacing: .075em; }
+  .gesture { width: 108px; height: 4px; border-radius: 4px; margin: 12px auto 0; background: rgba(46,27,53,.24); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="orbit"></div>
+  <div class="watermark">03</div>
+
+  <div class="statusbar">
+    <span>23:48</span>
+    <div class="status-icons">
+      <div class="signal"><i></i><i></i><i></i><i></i></div>
+      <div class="wifi"></div>
+      <div class="battery"></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/cat.png" alt="">
+      <span class="name">幕读</span>
+      <span class="latin">LrcHud</span>
+    </div>
+    <div class="top-actions"><span>权限</span><span class="ellipsis">···</span></div>
+  </header>
+
+  <main class="main">
+    <div class="folio">
+      <div class="left"><span class="line"></span><span>PREVIEW</span></div>
+      <span class="right">03 / 42</span>
+    </div>
+
+    <section class="poem">
+      <h1 lang="ja">今夜も、<br>声のそばにいて。</h1>
+      <div class="zh">今晚，也想留在你的声音身旁。</div>
+    </section>
+
+    <div class="ornament"><span class="rule"></span><span class="diamond"></span><span class="rule"></span></div>
+    <div class="breath"></div>
+
+    <section class="fileblock">
+      <span class="eyekicker">CURRENT SUBTITLE</span>
+      <div class="filehead">
+        <div class="filetitle">
+          <span class="filename">01_星降る夜.lrc</span>
+          <span class="filebadge">LRC</span>
+        </div>
+        <span class="filechange">更换</span>
+      </div>
+      <div class="filemeta">UTF-8 · 42 行 · 偏移 0 ms</div>
+    </section>
+
+    <section class="syncblock">
+      <div class="sync-top">
+        <div class="sync-name"><span class="orange-dot"></span><span>实时同步</span></div>
+        <div class="switch" aria-label="实时同步已开启"></div>
+      </div>
+      <div class="sync-sub">已连接 <b>DLsite Sound</b> · 夜の深呼吸</div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <button class="primary" type="button">
+      <span class="symbol">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5v5M9 7v10M13 4.5v15M17 8v8M21 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        显示悬浮字幕
+      </span>
+      <span class="arrow">→</span>
+    </button>
+    <div class="links"><span>作品字幕夹</span><span class="sep">·</span><span>悬浮设置</span><span class="sep">·</span><span>更多</span></div>
+    <div class="privacy">本地读取 · 不使用网络</div>
+    <div class="gesture"></div>
+  </footer>
+</div>
+</body>
+</html>
