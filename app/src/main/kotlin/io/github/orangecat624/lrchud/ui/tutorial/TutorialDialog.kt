@@ -215,8 +215,7 @@ private fun NotesPage() {
         TutorialPageTitle("注意事项")
         TutorialBullet("字幕来自你选择的本地 LRC / WebVTT 文件；幕读不提供或下载字幕，也不申请网络权限。")
         TutorialBullet("通知使用权用于读取 DLsite Sound 的播放进度。")
-        TutorialBullet("锁屏时，幕读会用通知卡片显示当前歌词，不会替换系统锁屏；如果看不到，请到“权限与后台运行”页检查“锁屏显示”，并在系统通知设置中打开“锁屏通知”和“显示锁屏通知详情”。")
-        TutorialBullet("完全息屏 25 分钟后，悬浮字幕会自动停止，需要时重新点“显示悬浮字幕”。")
+        TutorialBullet("悬浮字幕只在解锁状态下显示；锁屏后不会显示字幕，解锁回到应用即可继续使用。")
         TutorialBullet("幕读会根据窗口大小自动缩小当前句字号。窗口太小时，可以在“悬浮设置”里调大窗口。")
     }
 }

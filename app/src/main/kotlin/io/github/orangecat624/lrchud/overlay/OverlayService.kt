@@ -7,7 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Notification
-import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -16,18 +15,13 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import android.os.PowerManager
 import android.provider.Settings
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -87,16 +81,11 @@ class OverlayService : Service() {
     private var resizeStartHeight = 0
     private var resizeStartX = 0
     private var resizeStartY = 0
-    private val screenOffAutoExit = ScreenOffAutoExitTimer(AUTO_EXIT_SCREEN_OFF_MS)
     private var overlayVisible = false
     private var overlayLineIndex = -1
-    private var notificationDocument: LrcDocument? = null
-    private var notificationLineIndex = Int.MIN_VALUE
-    private val lyricNotificationResurface = Runnable { resurfaceLyricNotificationIfLocked() }
 
     private val overlayTicker = object : Runnable {
         override fun run() {
-            if (checkScreenOffTimeout()) return
             updateOverlay()
             mainHandler.postDelayed(this, TICK_INTERVAL_MS)
         }
@@ -133,26 +122,6 @@ class OverlayService : Service() {
                 }
 
                 ACTION_RESET_PANEL -> resetPanelToDefaults()
-            }
-        }
-    }
-
-    private val screenStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val now = SystemClock.elapsedRealtime()
-            when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> {
-                    screenOffAutoExit.onScreenOff(now)
-                    mainHandler.removeCallbacks(lyricNotificationResurface)
-                }
-
-                Intent.ACTION_SCREEN_ON -> {
-                    if (screenOffAutoExit.onScreenOn(now)) {
-                        stopSelf()
-                    } else {
-                        scheduleLyricNotificationResurface()
-                    }
-                }
             }
         }
     }
@@ -264,15 +233,6 @@ class OverlayService : Service() {
             uiFilter,
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        ContextCompat.registerReceiver(
-            this,
-            screenStateReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_SCREEN_ON)
-            },
-            ContextCompat.RECEIVER_EXPORTED,
-        )
         mainHandler.post(overlayTicker)
     }
 
@@ -343,13 +303,11 @@ class OverlayService : Service() {
         tracker?.stop()
         tracker = null
         runCatching { unregisterReceiver(uiStateReceiver) }
-        runCatching { unregisterReceiver(screenStateReceiver) }
         overlayView?.let { view ->
             runCatching { windowManager.removeView(view) }
         }
         overlayView = null
         overlayParams = null
-        getSystemService(NotificationManager::class.java)?.cancel(LYRIC_NOTIFICATION_ID)
         if (promotedToForeground) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             promotedToForeground = false
@@ -502,26 +460,6 @@ class OverlayService : Service() {
         )
     }
 
-    /**
-     * @return true when the continuous screen-off timeout has expired and the
-     * service is stopping.
-     */
-    private fun checkScreenOffTimeout(): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: true
-        if (!interactive) {
-            screenOffAutoExit.onScreenOff(now)
-            if (screenOffAutoExit.shouldExitWhileScreenOff(now)) {
-                stopSelf()
-                return true
-            }
-        } else if (screenOffAutoExit.onScreenOn(now)) {
-            stopSelf()
-            return true
-        }
-        return false
-    }
-
     private fun applyInteractionFlags() {
         val view = overlayView ?: return
         view.setHandlesVisible(!clickThrough && !touchSuppressed)
@@ -638,7 +576,6 @@ class OverlayService : Service() {
             overlayVisible = false
             overlayLineIndex = -1
             hideOverlay(view)
-            syncLyricNotification()
             return
         }
 
@@ -655,7 +592,6 @@ class OverlayService : Service() {
             overlayVisible = false
             overlayLineIndex = -1
             hideOverlay(view)
-            syncLyricNotification()
             return
         }
 
@@ -675,7 +611,6 @@ class OverlayService : Service() {
             isPlaying = snapshot.state == PlaybackState.STATE_PLAYING,
             nextLineInMs = nextLineInMs,
         )
-        syncLyricNotification()
     }
 
     /**
@@ -733,17 +668,10 @@ class OverlayService : Service() {
     private fun createNotificationChannel() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
-        val lyricChannel = NotificationChannel(
-            CHANNEL_ID,
-            "锁屏歌词",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "在锁屏和通知栏显示当前歌词"
-            setSound(null, null)
-            enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        }
-        manager.createNotificationChannel(lyricChannel)
+        // 0.13.1 and earlier posted a second "lock screen lyrics" notification.
+        // Remove its notification and channel when an existing install upgrades.
+        manager.deleteNotificationChannel(LEGACY_LYRIC_CHANNEL_ID)
+        manager.cancel(LEGACY_LYRIC_NOTIFICATION_ID)
 
         val serviceChannel = NotificationChannel(
             SERVICE_CHANNEL_ID,
@@ -774,112 +702,6 @@ class OverlayService : Service() {
             .addAction(0, "设置", settingsPendingIntent())
             .addAction(0, "停止", stopPendingIntent())
             .build()
-
-    private fun buildLyricNotification(
-        currentDocument: LrcDocument,
-        lineIndex: Int,
-    ): Notification {
-        val currentLine = currentDocument.lines[lineIndex].text
-        val bigText = buildNotificationBigText(currentDocument, lineIndex) ?: currentLine
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_subtitle_notification)
-            .setContentTitle("幕读 · 锁屏歌词")
-            .setContentText(currentLine)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
-            .setContentIntent(mainPendingIntent())
-            .setShowWhen(false)
-            .setOnlyAlertOnce(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .addAction(0, "设置", settingsPendingIntent())
-            .addAction(0, "停止", stopPendingIntent())
-            .build()
-    }
-
-    private fun buildNotificationBigText(
-        currentDocument: LrcDocument?,
-        lineIndex: Int,
-    ): CharSequence? {
-        if (currentDocument == null || lineIndex !in currentDocument.lines.indices) return null
-        val builder = SpannableStringBuilder()
-        for (index in (lineIndex - 1)..(lineIndex + 1)) {
-            val line = currentDocument.lines.getOrNull(index)
-                ?.text
-                ?.takeIf { it.isNotEmpty() }
-                ?: continue
-            if (builder.isNotEmpty()) builder.append('\n')
-            val start = builder.length
-            builder.append(line)
-            if (index == lineIndex) {
-                builder.setSpan(
-                    StyleSpan(Typeface.BOLD),
-                    start,
-                    builder.length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-            }
-        }
-        return builder.takeIf { it.isNotEmpty() }
-    }
-
-    private fun syncLyricNotification() {
-        val lineIndex = if (overlayVisible) overlayLineIndex else -1
-        if (notificationDocument === document && notificationLineIndex == lineIndex) {
-            return
-        }
-        notificationDocument = document
-        notificationLineIndex = lineIndex
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        val currentDocument = document
-        if (currentDocument == null ||
-            lineIndex !in currentDocument.lines.indices ||
-            currentDocument.lines[lineIndex].text.isEmpty()
-        ) {
-            manager.cancel(LYRIC_NOTIFICATION_ID)
-            return
-        }
-        runCatching {
-            manager.notify(
-                LYRIC_NOTIFICATION_ID,
-                buildLyricNotification(currentDocument, lineIndex),
-            )
-        }
-    }
-
-    private fun scheduleLyricNotificationResurface() {
-        mainHandler.removeCallbacks(lyricNotificationResurface)
-        mainHandler.postDelayed(
-            lyricNotificationResurface,
-            LOCKSCREEN_NOTIFICATION_RESURFACE_DELAY_MS,
-        )
-    }
-
-    /**
-     * OriginOS does not surface notifications that were posted before the
-     * device entered the keyguard. Re-posting the lyric notification after the
-     * screen wakes makes it appear immediately on the lock screen; future line
-     * updates then update that visible notification normally.
-     */
-    private fun resurfaceLyricNotificationIfLocked() {
-        val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: true
-        if (!interactive) return
-        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true) return
-        val currentDocument = document ?: return
-        val lineIndex = if (overlayVisible) overlayLineIndex else -1
-        if (lineIndex !in currentDocument.lines.indices) return
-        if (currentDocument.lines[lineIndex].text.isEmpty()) return
-
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        manager.cancel(LYRIC_NOTIFICATION_ID)
-        notificationDocument = currentDocument
-        notificationLineIndex = lineIndex
-        runCatching {
-            manager.notify(
-                LYRIC_NOTIFICATION_ID,
-                buildLyricNotification(currentDocument, lineIndex),
-            )
-        }
-    }
 
     private fun mainPendingIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -952,16 +774,14 @@ class OverlayService : Service() {
         private const val ACTION_RESET_PANEL =
             "io.github.orangecat624.lrchud.action.RESET_PANEL"
         private const val EXTRA_SUPPRESSION_TOKEN = "suppression_token"
-        private const val CHANNEL_ID = "lrchud_lyrics"
         private const val SERVICE_CHANNEL_ID = "lrchud_service"
         private const val LEGACY_CHANNEL_ID = "lrchud_overlay"
+        private const val LEGACY_LYRIC_CHANNEL_ID = "lrchud_lyrics"
         private const val NOTIFICATION_ID = 1001
-        private const val LYRIC_NOTIFICATION_ID = 1005
+        private const val LEGACY_LYRIC_NOTIFICATION_ID = 1005
         private const val STOP_REQUEST_CODE = 1002
         private const val MAIN_REQUEST_CODE = 1003
         private const val SETTINGS_REQUEST_CODE = 1004
-        private const val AUTO_EXIT_SCREEN_OFF_MS = 25 * 60 * 1000L
-        private const val LOCKSCREEN_NOTIFICATION_RESURFACE_DELAY_MS = 200L
         private const val TICK_INTERVAL_MS = 50L
         private const val SESSION_REFRESH_INTERVAL_MS = 1_000L
     }
