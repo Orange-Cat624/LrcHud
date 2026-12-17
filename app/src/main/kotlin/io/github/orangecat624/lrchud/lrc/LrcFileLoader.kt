@@ -15,21 +15,23 @@ data class LoadedLrcFile(
     val fileName: String,
     val charsetName: String,
     val sourceText: String,
+    val format: SubtitleFormat,
     val document: LrcDocument,
 )
 
 class LrcLoadException(message: String) : Exception(message)
 
-private const val MAX_LRC_BYTES = 2 * 1024 * 1024
+private const val MAX_SUBTITLE_BYTES = 2 * 1024 * 1024
 
 /**
- * Reads a user-selected LRC document through the Storage Access Framework.
+ * Reads a user-selected subtitle document through the Storage Access Framework.
+ * Both LRC and WebVTT (including WebVTT stored with a .txt suffix) are accepted.
  *
  * This performs blocking I/O and should be called from an IO dispatcher.
  */
 fun loadLrcFile(context: Context, uri: Uri): LoadedLrcFile {
     val resolver = context.contentResolver
-    val fileName = queryDisplayName(resolver, uri) ?: uri.lastPathSegment ?: "LRC 文件"
+    val fileName = queryDisplayName(resolver, uri) ?: uri.lastPathSegment ?: "字幕文件"
 
     val bytes = try {
         resolver.openInputStream(uri)?.use(::readLimited)
@@ -44,16 +46,15 @@ fun loadLrcFile(context: Context, uri: Uri): LoadedLrcFile {
 
     val decoded = LrcTextDecoder.decodeOrNull(bytes) { LrcCharsetDetector.detect(it) }
         ?: throw LrcLoadException("无法识别文件编码")
-    val document = LrcParser.parse(decoded.text)
-    if (document.lines.isEmpty()) {
-        throw LrcLoadException("文件里没有找到有效的 LRC 时间轴")
-    }
+    val parsed = SubtitleParser.parseForFile(fileName, decoded.text)
+        ?: throw LrcLoadException("文件里没有找到有效的时间轴（支持 LRC 和 WebVTT）")
 
     return LoadedLrcFile(
         fileName = fileName,
         charsetName = decoded.charsetName,
         sourceText = decoded.text,
-        document = document,
+        format = parsed.format,
+        document = parsed.document,
     )
 }
 
@@ -65,8 +66,8 @@ private fun readLimited(input: InputStream): ByteArray {
         val read = input.read(buffer)
         if (read < 0) break
         total += read
-        if (total > MAX_LRC_BYTES) {
-            throw LrcLoadException("LRC 文件过大（超过 2 MB）")
+        if (total > MAX_SUBTITLE_BYTES) {
+            throw LrcLoadException("字幕文件过大（超过 2 MB）")
         }
         output.write(buffer, 0, read)
     }

@@ -197,7 +197,7 @@ fun WorksScreen(onBack: () -> Unit) {
                     message = buildString {
                         append("已添加「${scanned.name.take(28)}」：找到 ${scanned.subtitles.size} 个字幕")
                         if (scanned.skippedSubtitleCount > 0) {
-                            append("，跳过 ${scanned.skippedSubtitleCount} 个无法读取的 .lrc")
+                            append("，跳过 ${scanned.skippedSubtitleCount} 个无法解析的字幕文件")
                         }
                     }
                 } catch (e: WorkScanException) {
@@ -287,7 +287,7 @@ fun WorksScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp),
         ) {
             Text(
-                text = "每个作品可以选一个字幕文件夹；自动匹配 DLsite Sound 当前章节，下一章会跟着切换。",
+                text = "每个作品可以选一个字幕文件夹；支持 .lrc、.vtt 和内容为 WebVTT 的 .txt，自动匹配 DLsite Sound 当前章节，下一章会跟着切换。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -310,7 +310,7 @@ fun WorksScreen(onBack: () -> Unit) {
                 if (works.isEmpty() && !busy) {
                     item {
                         Text(
-                            text = "还没有作品。点右上角“添加作品”，选择包含 .lrc 字幕的作品文件夹。",
+                            text = "还没有作品。点右上角“添加作品”，选择包含 .lrc / .vtt 字幕（或 WebVTT 内容的 .txt）的作品文件夹。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

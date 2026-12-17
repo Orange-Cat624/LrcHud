@@ -178,7 +178,7 @@ private fun GettingStartedPage() {
         TutorialNumberedTip(
             number = "1",
             title = "选择字幕文件",
-            body = "在首页点“选择 LRC 文件”，选一个你自己的 .lrc 文件。",
+            body = "在首页点“选择字幕文件”，选一个你自己的 .lrc、.vtt，或内容为 WebVTT 的 .txt 文件。",
         )
         TutorialNumberedTip(
             number = "2",
@@ -213,7 +213,7 @@ private fun OverlayPage() {
 private fun NotesPage() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TutorialPageTitle("注意事项")
-        TutorialBullet("字幕来自你选择的本地 LRC 文件；幕读不提供或下载字幕，也不申请网络权限。")
+        TutorialBullet("字幕来自你选择的本地 LRC / WebVTT 文件；幕读不提供或下载字幕，也不申请网络权限。")
         TutorialBullet("通知使用权用于读取 DLsite Sound 的播放进度。")
         TutorialBullet("锁屏时，幕读会用通知卡片显示当前歌词，不会替换系统锁屏；如果看不到，请到“权限与后台运行”页检查“锁屏显示”，并在系统通知设置中打开“锁屏通知”和“显示锁屏通知详情”。")
         TutorialBullet("完全息屏 25 分钟后，悬浮字幕会自动停止，需要时重新点“显示悬浮字幕”。")

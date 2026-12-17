@@ -37,7 +37,7 @@ import io.github.orangecat624.lrchud.MainActivity
 import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.R
 import io.github.orangecat624.lrchud.lrc.LrcDocument
-import io.github.orangecat624.lrchud.lrc.LrcParser
+import io.github.orangecat624.lrchud.lrc.SubtitleParser
 import io.github.orangecat624.lrchud.media.DlsitePlaybackSnapshot
 import io.github.orangecat624.lrchud.media.DlsiteSessionTracker
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
@@ -699,7 +699,7 @@ class OverlayService : Service() {
         }
         if (subtitle.relativePath == activeWorkSubtitlePath && document != null) return
 
-        val parsed = runCatching { LrcParser.parse(subtitle.text) }.getOrNull()
+        val parsed = runCatching { SubtitleParser.parseDocument(subtitle.text) }.getOrNull()
         if (parsed == null || parsed.lines.isEmpty()) {
             activeWorkSubtitlePath = null
             document = null

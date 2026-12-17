@@ -74,6 +74,7 @@ import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
+import io.github.orangecat624.lrchud.lrc.SubtitleFormat
 import io.github.orangecat624.lrchud.lrc.loadLrcFile
 import io.github.orangecat624.lrchud.media.MediaSessionProbeState
 import io.github.orangecat624.lrchud.media.hasNotificationAccess
@@ -143,7 +144,7 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
     }
 
     val pickFile = {
-        // LRC files are often reported as application/octet-stream or an unknown MIME type.
+        // Subtitle files are often reported as application/octet-stream or an unknown MIME type.
         filePicker.launch(arrayOf("*/*"))
     }
 
@@ -161,13 +162,13 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LrcLoadException) {
-                LrcPreviewUiState.Error(e.message ?: "读取 LRC 失败")
+                LrcPreviewUiState.Error(e.message ?: "读取字幕失败")
             } catch (_: SecurityException) {
                 LrcPreviewUiState.Error("没有读取这个文件的权限，请重新选择文件")
             } catch (e: IOException) {
                 LrcPreviewUiState.Error("读取文件失败：${e.message ?: "未知错误"}")
             } catch (e: RuntimeException) {
-                LrcPreviewUiState.Error("读取 LRC 失败：${e.message ?: e.javaClass.simpleName}")
+                LrcPreviewUiState.Error("读取字幕失败：${e.message ?: e.javaClass.simpleName}")
             }
         }
         uiState = loadedState
@@ -322,7 +323,7 @@ private fun LrcEmptyContent(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "选一个 .lrc 文件，字幕就会跟着 DLsite Sound 的播放进度走。",
+                text = "选一个字幕文件（.lrc、.vtt，或内容为 WebVTT 的 .txt），字幕就会跟着 DLsite Sound 的播放进度走。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -331,7 +332,7 @@ private fun LrcEmptyContent(
                 onClick = onPickFile,
                 modifier = Modifier.height(48.dp),
             ) {
-                Text("选择 LRC 文件")
+        Text("选择字幕文件")
             }
             OutlinedButton(onClick = onOpenWorks) {
                 Text("打开作品字幕夹")
@@ -380,7 +381,7 @@ private fun LrcErrorContent(
                 textAlign = TextAlign.Center,
             )
             Button(onClick = onPickFile) {
-                Text("重新选择 LRC 文件")
+        Text("重新选择字幕文件")
             }
         }
     }
@@ -446,8 +447,12 @@ private fun LrcLoadedContent(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "编码：${file.charsetName} · 共 ${file.document.lines.size} 行 · " +
-                                    "LRC 偏移：${file.document.offsetMs} ms",
+                                text = buildString {
+                                    append("${file.format.displayName} · 编码：${file.charsetName} · 共 ${file.document.lines.size} 行")
+                                    if (file.format == SubtitleFormat.LRC) {
+                                        append(" · LRC 偏移：${file.document.offsetMs} ms")
+                                    }
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,

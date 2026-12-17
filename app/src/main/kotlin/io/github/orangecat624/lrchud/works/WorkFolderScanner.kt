@@ -19,7 +19,9 @@ data class ScannedWorkFolder(
 class WorkScanException(message: String) : Exception(message)
 
 /**
- * Scans a user-granted SAF document tree for readable .lrc files.
+ * Scans a user-granted SAF document tree for readable LRC or WebVTT subtitles.
+ * A `.txt` file is accepted only when its decoded content is actually WebVTT;
+ * ordinary README and text-script files are ignored.
  *
  * This performs blocking ContentResolver queries and should run on an IO
  * dispatcher. Audio files and unrelated documents are never opened.
@@ -68,7 +70,7 @@ fun scanWorkFolder(context: Context, treeUri: Uri): ScannedWorkFolder {
                 val relativePath = if (relativeDir.isEmpty()) name else "$relativeDir/$name"
                 if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
                     if (!name.startsWith(".")) pending.add(childId to relativePath)
-                } else if (name.endsWith(".lrc", ignoreCase = true)) {
+                } else if (SubtitleFileNames.isCandidate(name)) {
                     val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
                     try {
                         val loaded = loadLrcFile(context, documentUri)
@@ -78,7 +80,7 @@ fun scanWorkFolder(context: Context, treeUri: Uri): ScannedWorkFolder {
                             text = loaded.sourceText,
                         )
                     } catch (_: Exception) {
-                        skipped++
+                        if (!SubtitleFileNames.isPlainText(name)) skipped++
                     }
                 }
             }
@@ -86,8 +88,10 @@ fun scanWorkFolder(context: Context, treeUri: Uri): ScannedWorkFolder {
     }
 
     if (subtitles.isEmpty()) {
-        val detail = if (skipped > 0) "（跳过 $skipped 个无法解析的 .lrc）" else ""
-        throw WorkScanException("这个文件夹里没有找到可读取的 .lrc 字幕$detail")
+        val detail = if (skipped > 0) "（跳过 $skipped 个无法解析的字幕文件）" else ""
+        throw WorkScanException(
+            "这个文件夹里没有找到可读取的字幕（支持 .lrc、.vtt 和内容为 WebVTT 的 .txt）$detail",
+        )
     }
     val sorted = subtitles.sortedWith(
         compareBy<WorkSubtitle> { it.relativePath.lowercase(Locale.ROOT) }

@@ -5,12 +5,12 @@ package io.github.orangecat624.lrchud.overlay
 
 import android.content.Context
 import io.github.orangecat624.lrchud.lrc.LrcDocument
-import io.github.orangecat624.lrchud.lrc.LrcParser
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
+import io.github.orangecat624.lrchud.lrc.SubtitleParser
 import java.io.File
 
 /**
- * Keeps a private UTF-8 copy of the currently loaded LRC for the overlay service.
+ * Keeps a private UTF-8 copy of the currently loaded LRC/WebVTT source for the overlay service.
  *
  * The file is app-private storage; no external storage permission is required.
  */
@@ -25,7 +25,7 @@ object OverlayLrcStore {
 
     fun load(context: Context): LrcDocument? {
         val text = loadText(context) ?: return null
-        return LrcParser.parse(text)
+        return SubtitleParser.parseDocument(text)
     }
 
     fun loadText(context: Context): String? {

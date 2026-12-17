@@ -125,4 +125,39 @@ class WorkSubtitleMatcherTest {
         )
         assertEquals("07_春の記録.lrc", WorkSubtitleMatcher.match("07_春の記録", target)?.fileName)
     }
+
+    @Test
+    fun matchesVttNamedAfterTheWavFile() {
+        val target = work("07_春の記録.wav.vtt")
+
+        assertEquals(
+            "07_春の記録.wav.vtt",
+            WorkSubtitleMatcher.match("07_春の記録", target)?.fileName,
+        )
+        assertEquals("7", WorkSubtitleMatcher.leadingNumber("07_春の記録.wav.vtt"))
+    }
+
+    @Test
+    fun txtWebVttCanMatchByItsUniqueLeadingChapterNumber() {
+        val target = work("01_训练文本.txt", "02_另一份.txt")
+
+        assertEquals(
+            "01_训练文本.txt",
+            WorkSubtitleMatcher.match("01_音频标题", target)?.fileName,
+        )
+    }
+
+    @Test
+    fun lrcWinsWhenTheSameChapterAlsoHasAnOriginalVtt() {
+        val target = work("07_春の記録.wav.vtt", "07_春の記録.lrc")
+
+        assertEquals("07_春の記録.lrc", WorkSubtitleMatcher.match("07_春の記録", target)?.fileName)
+    }
+
+    @Test
+    fun vttWinsOverATxtCopyWhenBothExist() {
+        val target = work("07_春の記録.txt", "07_春の記録.wav.vtt")
+
+        assertEquals("07_春の記録.wav.vtt", WorkSubtitleMatcher.match("07_春の記録", target)?.fileName)
+    }
 }
