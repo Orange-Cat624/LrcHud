@@ -74,7 +74,7 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 
 也可以直接用 Android Studio 打开仓库并运行。`local.properties` 由本机生成，不提交到 Git。
 
-> Windows 上请把项目放在纯英文路径下（例如 `D:\LrcHud`）。工程位于中文路径时，Android 的 JVM 单元测试可能无法加载测试类。
+> Windows 上请把项目放在纯英文路径下（例如 `D:\projects\LrcHud`）。工程位于中文路径时，Android 的 JVM 单元测试可能无法加载测试类。
 
 ## 运行测试
 
