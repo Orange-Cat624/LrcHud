@@ -287,7 +287,7 @@ fun WorksScreen(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp),
         ) {
             Text(
-                text = "每个作品可以选一个字幕文件夹；支持 .lrc、.vtt 和内容为 WebVTT 的 .txt，自动匹配 DLsite Sound 当前章节，下一章会跟着切换。",
+                text = "每个作品可以选一个字幕文件夹；支持 .lrc、.vtt 和内容为 WebVTT 的 .txt，自动匹配 DLsite Sound 当前章节。悬浮字幕在本页也可以拖动、缩放；挡住按钮时先把它移开，或在悬浮设置中打开点击穿透。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

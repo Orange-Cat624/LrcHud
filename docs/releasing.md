@@ -62,6 +62,6 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.13.0-release.apk`（同目录还保留着 0.12.0、0.11.0、0.10.5、0.10.4、0.10.2、0.10.1、0.10.0 和 0.9.0 的正式包）
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.13.1-release.apk`（同目录还保留着 0.13.0、0.12.0、0.11.0、0.10.5、0.10.4、0.10.2、0.10.1、0.10.0 和 0.9.0 的正式包）
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机仍安装 debug 0.13.0；正式签名包已构建，尚未替换安装。
+- 当前手机仍安装 debug 0.13.1；正式签名包已构建，尚未替换安装。

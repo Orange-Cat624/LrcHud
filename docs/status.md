@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-17。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`。需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题。需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：0.13.0（versionCode 18）
+- 当前版本：0.13.1（versionCode 19）
 - 开发工程路径：`D:\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A），Android 16，OriginOS 6
 - 目标播放器：DLsite Sound 2.26.1，包名 `jp.co.eisys.dlsitesound`
@@ -112,7 +112,7 @@
 - 在 debug 0.12.0 中通过“添加作品”导入其中一部作品文件夹，递归扫描得到 12 个字幕，名称正确；重新启动应用后作品仍保留。
 - DLsite Sound 当时暂停在一首标题为 `07_…` 的章节；点“跟随播放”后，作品卡片显示该标题并匹配到对应 `.lrc`，悬浮窗显示出同步的当前句。
 - 对当前标题手动选择另一条字幕后，界面显示“已手动匹配”，悬浮窗也切换到所选字幕；“恢复自动匹配”后重新匹配回原字幕。
-- 悬浮窗出现在作品字幕夹上方时，“改名”仍可点击，说明 `WorksActivity` 的触摸抑制生效。
+- 悬浮窗出现在作品字幕夹上方时，“改名”仍可点击，说明 `WorksActivity` 的触摸抑制生效（0.13.1 已移除作品页的触摸抑制，见下）。
 - 没有实际按 DLsite Sound 的“下一首”，以免改变用户的暂停位置和进度；切章使用同一标题变化路径，`WorkSubtitleMatcher` 的新旧标题、重复候选、配音变体等由新增 10 个 JVM 测试覆盖。真实切章后的自动切换仍建议下一次使用时体验确认。
 
 ### WebVTT / TXT 适配（2026-12-17，0.13.0）
@@ -123,6 +123,13 @@
 - 真机 debug 0.13.0：在“作品字幕夹”添加一部 VTT-only 作品，扫描到 7 个字幕；添加一部 TXT 内容是 WebVTT 的作品，扫描到 3 个字幕（该作品只有 3 个 TXT 字幕），readme 没有被收入。作品库现有 3 部作品（12 LRC + 7 VTT + 3 TXT）。
 - 没有改动音频和作品文件夹；没有在 DLsite Sound 实际播放中验证新增格式的章节自动切换，匹配逻辑由单元测试和文件名核对覆盖。
 - 0.13.0 `assembleDebug`、`assembleRelease` 成功，release APK 已通过 `apksigner verify`，保存在 `D:\LrcHud-keys\lrchud-0.13.0-release.apk`；手机仍安装 debug 0.13.0，尚未切换正式签名版本。
+
+### 作品字幕夹悬浮窗触摸修复（2026-12-17，0.13.1）
+
+- 用户反馈：悬浮字幕在“作品字幕夹”页面无法拖动、缩放，返回主界面后正常。
+- 原因：`WorksActivity` 每 500 ms 广播 `setUiTouchSuppressed("works", true)`，导致 `OverlayService` 给悬浮窗添加 `FLAG_NOT_TOUCHABLE` 并隐藏拖动条和缩放区。
+- 修复：移除 `WorksActivity` 的抑制泵和生命周期调用；设置页、教程的触摸抑制保持不变。作品字幕夹顶部新增提示：悬浮字幕可拖动、缩放，挡住按钮时先移开，或在悬浮设置中打开点击穿透。
+- 真机 debug 0.13.1 验证：DLsite Sound 暂停在已匹配章节时，从作品字幕夹点“跟随播放”，悬浮窗正常显示；`dumpsys window` 的窗口 flags 无 `NOT_TOUCHABLE`；拖动后保存位置 `y` 从 876 变为 1219，缩放后宽/高比例从 0.915873 / 0.21642858 变为 0.85555553 / 0.19857143。测试后已恢复测试前的 `overlay_settings.xml`、`work_library.xml` 与 `app_preferences.xml`，重新打开主界面。73 个单元测试通过，0.13.1 的 debug/release 构建均成功。
 
 ### 基础功能回归（0.9.0 及以前）
 
@@ -142,8 +149,8 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 ```
 
 - 当前 73 个 JVM 单元测试通过（7 个 `SubtitleParserTest`、14 个 `WorkSubtitleMatcherTest`，其余回归通过）；
-- 0.13.0 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
-- 当前手机安装的是 debug 0.13.0；0.13.0 release APK 已生成但尚未替换安装；
+- 0.13.1 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
+- 当前手机安装的是 debug 0.13.1；0.13.1 release APK 已生成但尚未替换安装；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
 - 应用没有申请 `INTERNET` 权限。
@@ -158,13 +165,13 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - GitHub Release 发布，以及把手机切换为正式签名版本；
 - 桌面图标为彩色插画，没有提供单色主题图层；系统主题图标不会自动给图标换色。
 - 歌词平滑滚动的 debug 预览已验证；真实 DLsite Sound 播放会话下还需重新体验一次，尤其是连续短句、暂停/继续、拖动进度和倍速变化。
-- 作品字幕夹的初始章节匹配、手动绑定/恢复和触摸抑制已验证；尚未在 DLsite Sound 中实际切到下一章看自动切换。作品库当前添加了 3 部真实作品（原有 1 部 12 个 LRC；测试时新增 1 部 VTT-only 7 个字幕、1 部 TXT-as-WebVTT 3 个字幕），其余含字幕作品需要从界面继续添加；尚未逐部验证特殊命名。
+- 作品字幕夹的初始章节匹配、手动绑定/恢复已验证；0.13.1 已修复并真机验证该页的悬浮窗拖动、缩放。尚未在 DLsite Sound 中实际切到下一章看自动切换。作品库当前添加了 3 部真实作品（原有 1 部 12 个 LRC；测试时新增 1 部 VTT-only 7 个字幕、1 部 TXT-as-WebVTT 3 个字幕），其余含字幕作品需要从界面继续添加；尚未逐部验证特殊命名。
 
 下一步建议：
 
 1. 人工验证 25 分钟息屏自动退出（需要先解锁手机）；
 2. 将手机切换到正式签名版本并重新授予权限；
-3. 发布 GitHub Release（0.13.0）；
+3. 发布 GitHub Release（0.13.1）；
 4. 在真实播放中用“下一首”确认作品切章后自动切换，并继续添加、校验其余作品；
 5. 继续处理进程恢复、分屏等已知限制。
 
