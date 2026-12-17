@@ -95,7 +95,7 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
   本体是 `desktop_app.py`（pywebview + WebView2，`pythonw.exe` 启动无控制台窗口），本地界面在 `ui\`。
 - 流程：选作品文件夹 → 点「开始生成字幕」→ 听写/翻译/写入 LRC 三阶段 → 完成页点「打开作品文件夹」。
   界面支持设置并记住 DeepSeek Key、取消任务、同名去重、只处理 MP3，以及完成后「再做一部」。
-- Key 写在 `D:\App\WhisperJAV-LrcHud\test\deepseek.key`，不发送到页面、不写日志/LRC。
+- Key 写在 `D:\App\WhisperJAV-LrcHud\config\deepseek.key`，不发送到页面、不写日志/LRC。
   子进程自动读取 Windows 系统代理；`NO_PROXY` 始终包含 `api.deepseek.com` 以直连翻译 API。
 - 用 `test\gui-final` 的 90 秒样本做过清理布局的自动化真实冒烟（2026-12-17）：页面选文件夹 → 点击开始 → 默认 `large-v2` + DeepSeek 完成；
   完成后只剩 `原 WAV` 与 `字幕\#1.図書室での告白.lrc`，完成页显示 1 个音频、1 个字幕文件、12 行 LRC（约 50 秒）。
@@ -110,3 +110,5 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 - 旧版本放在音频旁的 `<音频>.lrc` 会自动迁移到 `字幕\`；迁移/清理测试在 `test\cleanup-legacy-sandbox`，并已对完整作品执行
   （57 行 LRC 哈希一致，原 WAV 和用户其他文件未动）。
 - `--overwrite-lrc` 的旧 LRC 备份改放 `D:\App\WhisperJAV-LrcHud\logs\lrc_backups\<timestamp>\`，不污染作品文件夹。
+- 桌面伴侣源码已整理进仓库 `tools/whisperjav-desktop/`（见该目录 README、CREDITS 与根目录 `THIRD_PARTY_NOTICES.md`）；
+  上述 `test\...` 是本地验证时的历史路径，测试副本和密钥不在仓库内。

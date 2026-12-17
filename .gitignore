@@ -23,3 +23,9 @@ signing.properties
 /.tools/
 *.apk
 *.aab
+
+# Windows subtitle workshop: local API key, run logs and caches.
+/tools/whisperjav-desktop/config/
+/tools/whisperjav-desktop/logs/
+/tools/whisperjav-desktop/__pycache__/
+/tools/whisperjav-desktop/ui/__pycache__/
