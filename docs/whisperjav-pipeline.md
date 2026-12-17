@@ -41,6 +41,8 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 2026-12-17 晚首次运行 Fidelity 验证时已从 Hugging Face 缓存成功下载。Fidelity 还下载了 OpenAI Whisper
 原始格式的 `large-v2.pt`（约 3.1GB，位于 `%USERPROFILE%\.cache\whisper\large-v2.pt`）。
 默认 `balanced` 使用的 faster-whisper `large-v2` 模型保持已下载、已校验状态。
+2026-12-17 晚已将 Hugging Face 与 Whisper 缓存整体迁到 `D:\LrcPress\runtime\models\`
+（`huggingface\` 与 `whisper\`）；C 盘原 `.cache\huggingface` 和 `.cache\whisper` 是指向新位置的 junction。
 
 ## 批处理流水线
 
