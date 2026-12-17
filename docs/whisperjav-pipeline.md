@@ -87,4 +87,15 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 
 - 只验证了 90 秒片段；同一文件的完整 453.7 秒音频和整部作品还没有跑。
 - FireRedVAD 尚未下载，因此不要把这台机器描述为 Fidelity 模式已验证。
-- GUI 仅验证了进程可以启动；未在 GUI 中完整走完一次转写。
+
+## 桌面图形界面：幕读 · 字幕工坊
+
+- 入口：桌面/开始菜单快捷方式「幕读字幕工坊」，或 `D:\App\WhisperJAV-LrcHud\启动幕读字幕工坊.cmd`。
+  本体是 `desktop_app.py`（pywebview + WebView2，`pythonw.exe` 启动无控制台窗口），本地界面在 `ui\`。
+- 流程：选作品文件夹 → 点「开始生成字幕」→ 听写/翻译/写入 LRC 三阶段 → 完成页点「打开作品文件夹」。
+  界面支持设置并记住 DeepSeek Key、取消任务、同名去重、只处理 MP3，以及完成后「再做一部」。
+- Key 写在 `D:\App\WhisperJAV-LrcHud\test\deepseek.key`，不发送到页面、不写日志/LRC。
+  子进程自动读取 Windows 系统代理；`NO_PROXY` 始终包含 `api.deepseek.com` 以直连翻译 API。
+- 用 `test\gui-smoke` 的 90 秒样本做过自动化真实冒烟（2026-12-17）：页面选文件夹 → 点击开始 → 默认 `large-v2` + DeepSeek 完成；
+  完成页显示 9 条日文、12 条中文、12 行 LRC，且 `test\gui-smoke` 中的 LRC 已实际生成（约 50 秒）。
+- 界面字体/窗口在 150% 缩放下实测：用 `webview.screens[0].width / scale` 算窗口尺寸，CSS 有高度 ≤760px 的紧凑断点。
