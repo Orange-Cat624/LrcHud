@@ -79,7 +79,9 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 .\gradlew.bat testDebugUnitTest
 ```
 
-当前 67 个测试覆盖时间戳、多时间戳、小数位数、元数据、offset、BOM、不同换行符、无效行、排序稳定性，WebVTT 时间轴、多行 cue、标签清理和 TXT 内容识别，UTF-8、UTF-16、GB18030、Shift_JIS 的解码，播放位置外推，播放位置与当前字幕行的对应关系，悬浮窗的屏幕边界约束和旋转位置缩放。
+当前 70 个测试覆盖时间戳、多时间戳、小数位数、元数据、offset、BOM、不同换行符、无效行、排序稳定性，WebVTT 时间轴、多行 cue、标签清理和 TXT 内容识别，UTF-8、UTF-16、GB18030、Shift_JIS 的解码，播放位置外推，播放位置与当前字幕行的对应关系，悬浮窗的屏幕边界约束和旋转位置缩放，以及作品库的原子文件写入。
+
+静态检查命令为 `.\gradlew.bat :app:lintDebug`；当前 0 error。
 
 WebVTT 与 TXT 的解析范围、文件识别和作品章节匹配规则见 [docs/subtitle-formats.md](docs/subtitle-formats.md)。
 

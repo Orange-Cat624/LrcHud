@@ -9,6 +9,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.text.LineBreaker
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.Layout
@@ -175,7 +177,7 @@ class LyricOverlayView(
             )
             setIncludeFontPadding(false)
             setLineSpacing(0f, LINE_SPACING_MULTIPLIER)
-            breakStrategy = Layout.BREAK_STRATEGY_SIMPLE
+            breakStrategy = simpleBreakStrategy()
             hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
             gravity = Gravity.CENTER
             setPadding(
@@ -606,7 +608,7 @@ class LyricOverlayView(
                 setTextColor(Color.WHITE)
                 setIncludeFontPadding(false)
                 setLineSpacing(0f, LINE_SPACING_MULTIPLIER)
-                breakStrategy = Layout.BREAK_STRATEGY_SIMPLE
+                breakStrategy = simpleBreakStrategy()
                 hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
                 setTextIsSelectable(false)
                 setPadding(itemHorizontalPadding, itemVerticalPadding, itemHorizontalPadding, itemVerticalPadding)
@@ -692,6 +694,13 @@ class LyricOverlayView(
             value,
             resources.displayMetrics,
         )
+
+    private fun simpleBreakStrategy(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            LineBreaker.BREAK_STRATEGY_SIMPLE
+        } else {
+            Layout.BREAK_STRATEGY_SIMPLE
+        }
 
     companion object {
         private const val AUTO_RETURN_DELAY_MS = 3_000L

@@ -1,6 +1,6 @@
 # 项目状态与交接
 
-> 更新于 2026-12-17。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
+> 更新于 2026-12-18。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
 > 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出。需求范围和取舍见 [ui-refresh.md](ui-refresh.md)。
 
@@ -150,7 +150,8 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 .\gradlew.bat --console=plain --no-daemon testDebugUnitTest assembleDebug
 ```
 
-- 当前 67 个 JVM 单元测试通过（0.13.2 删除了 6 个 `ScreenOffAutoExitTimerTest`；其余 67 个回归通过）；
+- 当前 70 个 JVM 单元测试通过（0.13.2 删除了 6 个 `ScreenOffAutoExitTimerTest`；审计修复新增 3 个 `WorkLibraryFileTest`）；
+- 2026-12-18 审计修复：`lintDebug` 通过（0 error）；`LyricOverlayView` 改用 API 29+ 的 `LineBreaker` 简单断行常量并保留 API 26 回退；`WorkLibraryStore` 改为同目录临时文件 + fsync + 原子重命名，并在成功写入后更新 `works.json.bak`，主文件损坏时回退读取备份；
 - 0.13.2 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
 - 当前手机安装的是 debug 0.13.2；0.13.2 release APK 已生成但尚未替换安装；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；

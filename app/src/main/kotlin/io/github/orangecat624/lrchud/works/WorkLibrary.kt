@@ -7,6 +7,11 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * One subtitle file of a work.
@@ -38,24 +43,35 @@ data class Work(
 
 object WorkLibraryStore {
     private const val FILE_NAME = "works.json"
+    private const val BACKUP_FILE_NAME = "works.json.bak"
     private const val PREFS_NAME = "work_library"
     private const val KEY_ACTIVE_WORK_ID = "active_work_id"
     private const val COVERS_DIR = "work-covers"
 
     @Synchronized
     fun loadAll(context: Context): List<Work> {
-        val file = File(context.filesDir, FILE_NAME)
-        if (!file.isFile) return emptyList()
+        val directory = context.filesDir
+        return parseWorksFile(File(directory, FILE_NAME))
+            ?: parseWorksFile(File(directory, BACKUP_FILE_NAME))
+            ?: emptyList()
+    }
+
+    private fun parseWorksFile(file: File): List<Work>? {
+        if (!file.isFile) return null
         return runCatching {
             val root = JSONObject(file.readText(Charsets.UTF_8))
-            val array = root.optJSONArray("works") ?: return emptyList()
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    add(item.toWork())
+            val array = root.optJSONArray("works")
+            if (array == null) {
+                emptyList()
+            } else {
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.optJSONObject(index) ?: continue
+                        add(item.toWork())
+                    }
                 }
             }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     @Synchronized
@@ -63,7 +79,10 @@ object WorkLibraryStore {
         val array = JSONArray()
         works.forEach { array.put(it.toJson()) }
         val root = JSONObject().put("version", 1).put("works", array)
-        File(context.filesDir, FILE_NAME).writeText(root.toString(), Charsets.UTF_8)
+        val content = root.toString()
+        val directory = context.filesDir
+        writeTextAtomically(File(directory, FILE_NAME), content)
+        runCatching { writeTextAtomically(File(directory, BACKUP_FILE_NAME), content) }
     }
 
     @Synchronized
@@ -216,5 +235,40 @@ object WorkLibraryStore {
             manualBindings = bindings,
             createdAtMs = optLong("createdAtMs"),
         )
+    }
+}
+
+/**
+ * Writes a private library file through a same-directory temporary file and
+ * atomic rename, so a process death cannot leave a half-written works.json.
+ */
+internal fun writeTextAtomically(target: File, content: String) {
+    val directory = target.parentFile ?: throw IOException("文件没有父目录：${target.absolutePath}")
+    if (!directory.isDirectory && !directory.mkdirs()) {
+        throw IOException("无法创建文件夹：${directory.absolutePath}")
+    }
+    val temporary = File.createTempFile(".${target.name}.", ".tmp", directory)
+    try {
+        FileOutputStream(temporary).use { output ->
+            output.write(content.toByteArray(Charsets.UTF_8))
+            output.flush()
+            output.fd.sync()
+        }
+        try {
+            Files.move(
+                temporary.toPath(),
+                target.toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(
+                temporary.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        }
+    } finally {
+        if (temporary.exists()) temporary.delete()
     }
 }
