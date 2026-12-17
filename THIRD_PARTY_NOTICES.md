@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-LrcHud uses the following third-party components:
+LrcHud includes the following third-party components:
 
 ## juniversalchardet 2.5.2
 
@@ -24,43 +24,7 @@ The remaining AndroidX and Kotlin dependencies are used as libraries under their
 respective licenses; their full license texts are available from their upstream
 projects.
 
-## Windows desktop companion (`tools/whisperjav-desktop`)
-
-The following components are used by the optional Windows subtitle workshop. They are
-installed and updated by the user; this repository does not bundle their source, binaries
-or model weights.
-
-### WhisperJAV 1.10.4
-
-- Project: <https://github.com/meizhong986/WhisperJAV>
-- Author: meizhong986 and WhisperJAV contributors
-- Copyright: (c) 2023 meizhong986
-- License: MIT License (verified from the installed 1.10.4 package metadata on 2026-12-17)
-- How the desktop companion uses it: invokes the user's installed `whisperjav.exe` and
-  `whisperjav-translate.exe` command-line programs for local Japanese speech recognition
-  and translation.
-
-### Systran/faster-whisper-large-v2 (model weights)
-
-- Model: <https://huggingface.co/Systran/faster-whisper-large-v2>
-- License: MIT (verified from the model metadata on 2026-12-17)
-- Upstream: converted from OpenAI Whisper's large-v2 weights; thanks to the OpenAI
-  Whisper, faster-whisper and CTranslate2 authors.
-- How the desktop companion uses it: downloaded by WhisperJAV into the user's local
-  Hugging Face cache on first transcription; not redistributed here.
-
-### pywebview 6.2.1
-
-- Project: <https://github.com/r0x0r/pywebview>
-- Author: Roman Sirokov and contributors
-- License: BSD-3-Clause
-- How the desktop companion uses it: renders the local HTML/CSS/JS interface in a native
-  Windows window. It is installed in the user's WhisperJAV Python environment and is
-  not bundled in this repository.
-
-Other libraries used by WhisperJAV (including PyTorch, torchaudio, CTranslate2,
-faster-whisper and FFmpeg) are supplied with the user's WhisperJAV installation and
-remain under their own licenses. See WhisperJAV's own LICENSE and NOTICES files for
-details. The optional DeepSeek translation API is a service, not software bundled with
-LrcHud. See [tools/whisperjav-desktop/CREDITS.md](tools/whisperjav-desktop/CREDITS.md)
-for the desktop companion's acknowledgements.
+The optional Windows desktop companion, **幕读 · 字幕工坊**, is maintained in a
+separate repository: <https://github.com/Orange-Cat624/mudu-subtitle-workshop>.
+It has its own README, credits and third-party notices. It is not part of the
+Android application and its dependencies are not bundled in this repository.

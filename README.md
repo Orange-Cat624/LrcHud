@@ -19,8 +19,6 @@ LrcHud 是一个开源的 Android 悬浮字幕应用。目标是在使用 DLsite
 
 当前 0.12.0 版本可以选择手机里的 LRC 文件、预览解析结果，在应用内开启“实时同步”，并通过前台服务在其他应用上方显示歌词式悬浮字幕。悬浮字幕使用半透明紫色渐变背景，当前句高亮居中；换行前会提前预滚动并以减速缓动平滑居中，可以上下滑动查看前后句，停止滑动约 3 秒后平滑回到当前句。0.12.0 增加“作品字幕夹”：选择一个作品文件夹后自动扫描其中的 LRC，按 DLsite Sound 当前章节标题自动切换字幕；每个作品可改名、换封面，未匹配时可手动绑定并记住。窗口顶部橘色短条用于移动，右下角斜纹用于调整大小；长句会自动缩小字号以完整显示。设置页可以调整最大字号、字体、文字颜色和透明度、背景透明度、边框、窗口大小和点击穿透，也可以重置位置和大小。首次启动会显示图文教程，之后可在右上角“更多 → 使用教程”重新查看；通知栏提供“设置”和“停止”操作。右上角的“权限”页面可以检查并跳转到悬浮窗、通知使用权、锁屏显示（vivo/iQOO）、通知与锁屏歌词和电池优化设置；原来的“连接测试”页面移到了“更多”菜单。桌面图标保留用户提供的橘猫耳机插画；0.10.4 把主体缩入自适应图标安全区并移除了会越界的 Zzz 和音符，0.10.5 去掉了左耳罩下多出来的螺旋耳机线。验证记录见 [docs/overlay.md](docs/overlay.md)、[docs/status.md](docs/status.md) 和 [docs/ui-refresh.md](docs/ui-refresh.md)。锁屏歌词通过独立通知显示，保留系统时钟和解锁入口，已在真机验证；完全息屏 25 分钟自动停止的计时逻辑已经实现，但还未做真实的 25 分钟整段验证。
 
-Windows 桌面伴侣 [幕读 · 字幕工坊](tools/whisperjav-desktop/README.md) 也已加入本仓库：选择作品文件夹后，由单独安装的 WhisperJAV 在本机做日语听写，DeepSeek 译为中文，LRC 统一写入 `作品文件夹\字幕\`，成功后的 SRT、翻译项目缓存和 `raw_subs` 等中间文件会自动清理。它使用同样的 GPL-3.0-only 许可，不包含在 Android APK 中。
-
 ## 目标功能
 
 - [x] 确认 DLsite Sound 公开 MediaSession（通过开发者调试通道）
@@ -185,16 +183,10 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 - [juniversalchardet](https://github.com/albfernandez/juniversalchardet) 2.5.2：用于 GBK、Shift_JIS 等文件编码的检测。它采用 MPL-1.1、GPL-3.0、LGPL-3.0 三选一许可；本项目按 GPL-3.0 使用。详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - [androidx.recyclerview](https://developer.android.com/jetpack/androidx/releases/recyclerview) 1.4.0：用于悬浮字幕的歌词式滚动列表，采用 Apache License 2.0。
-- [WhisperJAV](https://github.com/meizhong986/WhisperJAV) 1.10.4（MIT）：Windows 桌面字幕工坊在运行时调用的独立日语听写与翻译工具，不随本仓库分发；特别感谢作者 **meizhong986** 及贡献者。
-- [Systran/faster-whisper-large-v2](https://huggingface.co/Systran/faster-whisper-large-v2)（MIT）：桌面字幕工坊首次听写时下载的模型；上游为 OpenAI Whisper，并感谢 faster-whisper / CTranslate2 的作者。
-- [pywebview](https://github.com/r0x0r/pywebview) 6.2.1（BSD-3-Clause）：桌面字幕工坊本地界面的 Windows 窗口容器，由用户的 WhisperJAV Python 环境提供，不随本仓库分发。
 
-## 致谢
+## 相关项目
 
-- 特别感谢 [WhisperJAV](https://github.com/meizhong986/WhisperJAV) 的作者 **meizhong986**：本地日语听写、翻译 CLI 和长音频处理的基础都来自这个项目。桌面字幕工坊的完整致谢见 [tools/whisperjav-desktop/CREDITS.md](tools/whisperjav-desktop/CREDITS.md)。
-- 感谢更快、更轻的 faster-whisper-large-v2 模型作者、OpenAI Whisper、CTranslate2、PyTorch、FFmpeg 和 pywebview 等开源项目的作者与维护者。
-
-以上项目仅为技术依赖或致谢对象，不表示它们与 LrcHud 有官方关联或为本项目背书。
+- [幕读 · 字幕工坊（mudu-subtitle-workshop）](https://github.com/Orange-Cat624/mudu-subtitle-workshop)：可选的 Windows 桌面字幕生成工具，使用 WhisperJAV 做本地日语听写、DeepSeek 译为中文，并把 LRC 放进作品文件夹的 `字幕\` 文件夹。它已独立开源和维护，有自己的 README、许可证与致谢名单；本仓库不再包含它的源码或桌面依赖。特别感谢 [WhisperJAV](https://github.com/meizhong986/WhisperJAV) 的作者 **meizhong986**。
 
 ## 开源协议
 
