@@ -9,45 +9,49 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.session.PlaybackState
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,21 +62,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import io.github.orangecat624.lrchud.ProbeActivity
+import androidx.core.net.toUri
 import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.PermissionsActivity
+import io.github.orangecat624.lrchud.ProbeActivity
+import io.github.orangecat624.lrchud.R
 import io.github.orangecat624.lrchud.WorksActivity
-import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
+import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
 import io.github.orangecat624.lrchud.lrc.SubtitleFormat
 import io.github.orangecat624.lrchud.lrc.loadLrcFile
@@ -83,17 +105,22 @@ import io.github.orangecat624.lrchud.overlay.OverlayLrcStore
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
-import io.github.orangecat624.lrchud.ui.components.CatMotif
+import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
+import io.github.orangecat624.lrchud.ui.theme.LrcHudPalette
+import io.github.orangecat624.lrchud.ui.theme.ThemeMode
+import io.github.orangecat624.lrchud.ui.theme.ThemeSettings
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialDialog
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialPreferences
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
+import java.io.IOException
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.util.Locale
 
 private sealed interface LrcPreviewUiState {
     data object Empty : LrcPreviewUiState
@@ -102,17 +129,22 @@ private sealed interface LrcPreviewUiState {
     data class Error(val message: String) : LrcPreviewUiState
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class LrcMainTab {
+    SUBTITLES,
+    WORKS,
+    SETTINGS,
+}
+
 @Composable
 fun LrcPreviewScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val palette = LocalLrcHudPalette.current
     var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var loadRequest by remember { mutableStateOf(0) }
     var uiState by remember { mutableStateOf<LrcPreviewUiState>(LrcPreviewUiState.Empty) }
     var showTutorial by rememberSaveable {
         mutableStateOf(!TutorialPreferences.hasSeenTutorial(context))
     }
-    var moreMenuOpen by remember { mutableStateOf(false) }
 
     DisposableEffect(showTutorial) {
         val suppressOverlayTouch = showTutorial
@@ -141,10 +173,7 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val pickFile = {
-        // Subtitle files are often reported as application/octet-stream or an unknown MIME type.
-        filePicker.launch(arrayOf("*/*"))
-    }
+    val pickFile: () -> Unit = { filePicker.launch(arrayOf("*/*")) }
 
     LaunchedEffect(selectedUri, loadRequest) {
         val uriString = selectedUri
@@ -156,7 +185,12 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         uiState = LrcPreviewUiState.Loading
         val loadedState = withContext(Dispatchers.IO) {
             try {
-                LrcPreviewUiState.Loaded(loadLrcFile(context, Uri.parse(uriString)))
+                val loadedFile = loadLrcFile(context, uriString.toUri())
+                if (loadedFile.document.lines.none { it.text.isNotBlank() }) {
+                    LrcPreviewUiState.Error("这个字幕文件里没有可显示的歌词。")
+                } else {
+                    LrcPreviewUiState.Loaded(loadedFile)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LrcLoadException) {
@@ -187,102 +221,56 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                ),
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "幕读",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .background(MaterialTheme.colorScheme.secondary, CircleShape),
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(
-                        onClick = {
-                            context.startActivity(Intent(context, PermissionsActivity::class.java))
-                        },
-                    ) {
-                        Text("权限")
-                    }
-                    Box {
-                        TextButton(onClick = { moreMenuOpen = true }) {
-                            Text("更多")
-                        }
-                        DropdownMenu(
-                            expanded = moreMenuOpen,
-                            onDismissRequest = { moreMenuOpen = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("作品字幕夹") },
-                                onClick = {
-                                    moreMenuOpen = false
-                                    context.startActivity(Intent(context, WorksActivity::class.java))
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("使用教程") },
-                                onClick = {
-                                    moreMenuOpen = false
-                                    showTutorial = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("连接测试") },
-                                onClick = {
-                                    moreMenuOpen = false
-                                    context.startActivity(Intent(context, ProbeActivity::class.java))
-                                },
-                            )
-                        }
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        when (val state = uiState) {
-            LrcPreviewUiState.Empty -> LrcEmptyContent(
-                modifier = Modifier.padding(innerPadding),
-                onPickFile = pickFile,
-                onOpenWorks = {
-                    context.startActivity(Intent(context, WorksActivity::class.java))
-                },
-            )
+    val openWorks: () -> Unit = {
+        context.startActivity(Intent(context, WorksActivity::class.java))
+    }
+    val openSettings: () -> Unit = {
+        context.startActivity(Intent(context, OverlaySettingsActivity::class.java))
+    }
 
-            LrcPreviewUiState.Loading -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
+    Box(modifier = modifier.fillMaxSize().background(palette.background)) {
+        LrcBackdrop(palette, Modifier.fillMaxSize())
+        Column(modifier = Modifier.fillMaxSize()) {
+            LrcTopBar(
+                onOpenPermissions = {
+                    context.startActivity(Intent(context, PermissionsActivity::class.java))
+                },
+                onOpenTutorial = { showTutorial = true },
+                onOpenProbe = {
+                    context.startActivity(Intent(context, ProbeActivity::class.java))
+                },
+            )
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                when (val state = uiState) {
+                    LrcPreviewUiState.Empty -> LrcEmptyContent(
+                        modifier = Modifier.fillMaxSize(),
+                        onPickFile = pickFile,
+                        onOpenWorks = openWorks,
+                    )
+
+                    LrcPreviewUiState.Loading -> LrcLoadingContent(Modifier.fillMaxSize())
+                    is LrcPreviewUiState.Error -> LrcErrorContent(
+                        modifier = Modifier.fillMaxSize(),
+                        message = state.message,
+                        onPickFile = pickFile,
+                    )
+
+                    is LrcPreviewUiState.Loaded -> LrcLoadedContent(
+                        modifier = Modifier.fillMaxSize(),
+                        file = state.file,
+                        onPickFile = pickFile,
+                    )
+                }
             }
-
-            is LrcPreviewUiState.Error -> LrcErrorContent(
-                modifier = Modifier.padding(innerPadding),
-                message = state.message,
-                onPickFile = pickFile,
-            )
-
-            is LrcPreviewUiState.Loaded -> LrcLoadedContent(
-                modifier = Modifier.padding(innerPadding),
-                file = state.file,
-                onPickFile = pickFile,
+            LrcBottomBar(
+                selected = LrcMainTab.SUBTITLES,
+                onSelect = { tab ->
+                    when (tab) {
+                        LrcMainTab.SUBTITLES -> Unit
+                        LrcMainTab.WORKS -> openWorks()
+                        LrcMainTab.SETTINGS -> openSettings()
+                    }
+                },
             )
         }
     }
@@ -298,61 +286,369 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun LrcTopBar(
+    onOpenPermissions: () -> Unit,
+    onOpenTutorial: () -> Unit,
+    onOpenProbe: () -> Unit,
+) {
+    val context = LocalContext.current
+    val palette = LocalLrcHudPalette.current
+    val themeSettings = remember(context) { ThemeSettings.get(context) }
+    var moreOpen by remember { mutableStateOf(false) }
+    val toggleTheme: () -> Unit = {
+        val next = if (palette.isDark) ThemeMode.LIGHT else ThemeMode.DARK
+        themeSettings.select(next)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(48.dp)
+            .padding(start = 24.dp, end = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_brand_cat),
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+        )
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = "幕读",
+            color = palette.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "LrcHud",
+            color = palette.faint,
+            fontFamily = FontFamily.Serif,
+            fontStyle = FontStyle.Italic,
+            fontSize = 11.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        TextButton(
+            onClick = onOpenPermissions,
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
+        ) {
+            Text("权限", fontSize = 12.sp, letterSpacing = 0.5.sp)
+        }
+        Spacer(Modifier.width(1.dp))
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = toggleTheme)
+                .semantics {
+                    contentDescription = if (palette.isDark) "切换到白昼主题" else "切换到夜间主题"
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(palette.themeButtonBackground)
+                    .border(1.dp, palette.themeBorder, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (palette.isDark) R.drawable.ic_theme_sun else R.drawable.ic_theme_moon,
+                    ),
+                    contentDescription = null,
+                    tint = palette.text,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(1.dp))
+        Box {
+            TextButton(
+                onClick = { moreOpen = true },
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
+            ) {
+                Text(
+                    text = "···",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 19.sp,
+                    letterSpacing = 1.sp,
+                )
+            }
+            DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("使用教程") },
+                    onClick = {
+                        moreOpen = false
+                        onOpenTutorial()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("连接测试") },
+                    onClick = {
+                        moreOpen = false
+                        onOpenProbe()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LrcBottomBar(
+    selected: LrcMainTab,
+    onSelect: (LrcMainTab) -> Unit,
+) {
+    val palette = LocalLrcHudPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.navBackground)
+            .navigationBarsPadding(),
+    ) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+        Row(
+            modifier = Modifier.fillMaxWidth().height(56.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LrcBottomItem(
+                label = "字幕",
+                iconRes = R.drawable.ic_nav_subtitles,
+                selected = selected == LrcMainTab.SUBTITLES,
+                onClick = { onSelect(LrcMainTab.SUBTITLES) },
+            )
+            LrcBottomItem(
+                label = "作品",
+                iconRes = R.drawable.ic_nav_works,
+                selected = selected == LrcMainTab.WORKS,
+                onClick = { onSelect(LrcMainTab.WORKS) },
+            )
+            LrcBottomItem(
+                label = "设置",
+                iconRes = R.drawable.ic_nav_settings,
+                selected = selected == LrcMainTab.SETTINGS,
+                onClick = { onSelect(LrcMainTab.SETTINGS) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LrcBottomItem(
+    label: String,
+    iconRes: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalLrcHudPalette.current
+    Box(
+        modifier = Modifier
+            .width(86.dp)
+            .height(48.dp)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .width(18.dp)
+                    .height(2.dp)
+                    .background(palette.active, RoundedCornerShape(2.dp)),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = if (selected) palette.active else palette.faint,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = label,
+                color = if (selected) palette.active else palette.faint,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LrcBackdrop(
+    palette: LrcHudPalette,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        if (palette.isDark) {
+            drawRect(color = palette.background)
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x3D9D6DD8), Color(0x009D6DD8)),
+                    center = Offset(size.width * 1.05f, -size.height * 0.08f),
+                    radius = size.width * 1.15f,
+                ),
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x24E88D4C), Color(0x00E88D4C)),
+                    center = Offset(-size.width * 0.15f, size.height * 1.05f),
+                    radius = size.width * 0.95f,
+                ),
+            )
+            val center = Offset(size.width * 1.31f, size.height * 0.06f)
+            repeat(6) { index ->
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.022f),
+                    radius = size.width * (0.34f + 0.09f * index),
+                    center = center,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        } else {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFF8F3E9), Color(0xFFF0E9DD)),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                ),
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x40D5B599), Color(0x00D5B599)),
+                    center = Offset(size.width * 0.95f, size.height * 0.04f),
+                    radius = size.width * 0.95f,
+                ),
+            )
+            val center = Offset(size.width * 0.97f, size.height * 0.05f)
+            drawCircle(
+                color = Color(0x163A2342),
+                radius = size.width * 0.44f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawCircle(
+                color = Color(0x103A2342),
+                radius = size.width * (0.44f - 0.055f),
+                center = center,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            var seed = 17L
+            repeat(56) {
+                seed = (seed * 1103515245L + 12345L) and 0x7FFFFFFFL
+                val x = (seed % 1000) / 1000f * size.width
+                seed = (seed * 1103515245L + 12345L) and 0x7FFFFFFFL
+                val y = (seed % 1000) / 1000f * size.height
+                drawCircle(
+                    color = Color(0x0C3A2342),
+                    radius = 1.1.dp.toPx(),
+                    center = Offset(x, y),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LrcLoadingContent(modifier: Modifier = Modifier) {
+    val palette = LocalLrcHudPalette.current
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(
+                color = palette.accent,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(30.dp),
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "正在读取字幕…",
+                color = palette.muted,
+                fontSize = 13.sp,
+                letterSpacing = 0.6.sp,
+            )
+        }
+    }
+}
+
+@Composable
 private fun LrcEmptyContent(
     modifier: Modifier,
     onPickFile: () -> Unit,
     onOpenWorks: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier.widthIn(max = 360.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    val palette = LocalLrcHudPalette.current
+    Column(modifier = modifier.padding(horizontal = 16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            CatMotif(modifier = Modifier.size(112.dp))
-            Text(
-                text = "还没有字幕文件",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = "选一个字幕文件（.lrc、.vtt，或内容为 WebVTT 的 .txt），字幕就会跟着 DLsite Sound 的播放进度走。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Button(
-                onClick = onPickFile,
-                modifier = Modifier.height(48.dp),
-            ) {
-        Text("选择字幕文件")
-            }
-            OutlinedButton(onClick = onOpenWorks) {
-                Text("打开作品字幕夹")
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(
+                    painter = painterResource(R.drawable.ic_brand_cat_large),
+                    contentDescription = null,
                     modifier = Modifier
-                        .size(4.dp)
-                        .background(MaterialTheme.colorScheme.secondary, CircleShape),
+                        .size(116.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, palette.line, CircleShape),
                 )
+                Spacer(Modifier.height(25.dp))
                 Text(
-                    text = "本地读取 · 不使用网络",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "还没有字幕。",
+                    color = palette.headline,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.4).sp,
                 )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "选一个字幕文件。\n字幕会跟着 DLsite Sound 的进度走。",
+                    color = palette.muted,
+                    fontSize = 14.sp,
+                    lineHeight = 23.sp,
+                    letterSpacing = 0.3.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(4.dp)
+                            .background(palette.accent, CircleShape),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        text = "本地读取 · 不使用网络",
+                        color = palette.faint,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.7.sp,
+                    )
+                }
             }
         }
+        LrcPrimaryAction(text = "选择字幕文件", onClick = onPickFile)
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(
+                onClick = onOpenWorks,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
+            ) {
+                Text("打开作品字幕夹", fontSize = 12.sp, letterSpacing = 0.2.sp)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
     }
-
 }
 
 @Composable
@@ -361,27 +657,34 @@ private fun LrcErrorContent(
     message: String,
     onPickFile: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val palette = LocalLrcHudPalette.current
+    Column(modifier = modifier.padding(horizontal = 16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Text("无法读取字幕", style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = onPickFile) {
-        Text("重新选择字幕文件")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "无法读取字幕",
+                    color = palette.headline,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = message,
+                    color = palette.error,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
+        LrcPrimaryAction(text = "重新选择字幕文件", onClick = onPickFile)
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -392,8 +695,11 @@ private fun LrcLoadedContent(
     onPickFile: () -> Unit,
 ) {
     val context = LocalContext.current
+    val palette = LocalLrcHudPalette.current
     var liveSyncEnabled by rememberSaveable { mutableStateOf(false) }
     var mediaState by remember { mutableStateOf<MediaSessionProbeState?>(null) }
+    var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
+    var message by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(liveSyncEnabled) {
         if (!liveSyncEnabled) {
@@ -408,114 +714,18 @@ private fun LrcLoadedContent(
         }
     }
 
-    val syncedLine = currentSyncedLine(mediaState, file.document)
-    val highlightedIndex = syncedLine
-        ?.takeIf { it.line.text.isNotEmpty() }
-        ?.lineIndex
-
-    Column(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CatMotif(modifier = Modifier.size(48.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = file.fileName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = buildString {
-                                    append("${file.format.displayName} · 编码：${file.charsetName} · 共 ${file.document.lines.size} 行")
-                                    if (file.format == SubtitleFormat.LRC) {
-                                        append(" · LRC 偏移：${file.document.offsetMs} ms")
-                                    }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedButton(onClick = onPickFile) {
-                            Text("更换字幕")
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text("实时同步", style = MaterialTheme.typography.labelLarge)
-                            Switch(
-                                checked = liveSyncEnabled,
-                                onCheckedChange = { liveSyncEnabled = it },
-                            )
-                        }
-                    }
-                }
-            }
-            if (liveSyncEnabled) {
-                LiveSyncPanel(
-                    state = mediaState,
-                    syncedLine = syncedLine,
-                    onOpenNotificationSettings = { openNotificationAccessSettings(context) },
-                )
-            }
-            OverlayControls(file = file)
-        }
-
-        HorizontalDivider()
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            itemsIndexed(file.document.lines) { index, line ->
-                LrcLineRow(
-                    line = line,
-                    highlighted = index == highlightedIndex,
-                )
-            }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            serviceRunning = OverlayService.isRunning
+            delay(500)
         }
     }
-}
 
-@Composable
-private fun OverlayControls(file: LoadedLrcFile) {
-    val context = LocalContext.current
-    var message by remember { mutableStateOf<String?>(null) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         startOverlayService(context, file)
+        serviceRunning = true
         message = if (granted) {
             "悬浮字幕已启动。"
         } else {
@@ -523,219 +733,583 @@ private fun OverlayControls(file: LoadedLrcFile) {
         }
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .background(MaterialTheme.colorScheme.secondary, CircleShape),
-                )
-                Text(
-                    text = "悬浮字幕",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(
-                onClick = {
-                    when {
-                        !Settings.canDrawOverlays(context) -> {
-                            message = "请先允许“显示在其他应用上层”。"
-                            openOverlaySettings(context)
-                        }
-
-                        !hasNotificationAccess(context) -> {
-                            message = "请先开启通知使用权。"
-                            openNotificationAccessSettings(context)
-                        }
-
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) != PackageManager.PERMISSION_GRANTED -> {
-                            notificationPermissionLauncher.launch(
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            )
-                        }
-
-                        else -> {
-                            startOverlayService(context, file)
-                            message = "悬浮字幕已启动。"
-                        }
-                    }
-                },
-            ) {
-                Text("显示悬浮字幕")
-            }
-            TextButton(
-                onClick = {
-                    context.stopService(Intent(context, OverlayService::class.java))
-                    message = "已停止悬浮字幕。"
-                },
-            ) {
-                Text("停止")
-            }
-            TextButton(
-                onClick = {
-                    context.startActivity(Intent(context, OverlaySettingsActivity::class.java))
-                },
-            ) {
-                Text("悬浮设置")
-            }
-        }
-        message?.let { text ->
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        }
+    val syncedLine = if (liveSyncEnabled) {
+        currentSyncedLine(mediaState, file.document)?.takeIf { it.line.text.isNotBlank() }
+    } else {
+        null
     }
-}
-
-private fun startOverlayService(context: Context, file: LoadedLrcFile) {
-    WorkLibraryStore.clearActiveWork(context)
-    OverlayLrcStore.save(context, file)
-    ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
-}
-
-private fun openOverlaySettings(context: Context) {
-    val intent = Intent(
-        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-        Uri.parse("package:${context.packageName}"),
-    )
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        runCatching {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-        }
+    val firstLineIndex = remember(file.document) {
+        file.document.lines.indexOfFirst { it.text.isNotBlank() }.let { if (it < 0) 0 else it }
     }
-}
-
-private fun openNotificationAccessSettings(context: Context) {
-    runCatching {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    val heroIndex = syncedLine?.lineIndex ?: firstLineIndex
+    val heroLine = file.document.lines.getOrNull(heroIndex)
+    val totalLines = file.document.lines.size
+    val nowPlaying = syncedLine != null
+    val heroText = heroLine?.text?.takeIf { it.isNotBlank() } ?: "（这一句没有字幕文字）"
+    val heroFontSize = heroFontSizeFor(heroText)
+    val timecode = playbackTimecode(liveSyncEnabled, mediaState)
+    val heroMeta = file.document.metadata["ti"]?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "第 ${heroIndex + 1} 句 · ${formatClock(heroLine?.timeMs ?: 0L)}"
+    val upcoming = remember(file.document, heroIndex) {
+        file.document.lines.withIndex().drop(heroIndex + 1).filter { (_, line) -> line.text.isNotBlank() }
     }
-}
+    val listState = rememberLazyListState()
+    LaunchedEffect(heroIndex, file.document) {
+        if (upcoming.isNotEmpty()) listState.scrollToItem(0)
+    }
 
-@Composable
-private fun LiveSyncPanel(
-    state: MediaSessionProbeState?,
-    syncedLine: SyncedLrcLine?,
-    onOpenNotificationSettings: () -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = "当前字幕",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+    val overlayClick: () -> Unit = {
+        if (serviceRunning) {
+            context.stopService(Intent(context, OverlayService::class.java))
+            serviceRunning = false
+            message = "已停止悬浮字幕。"
+        } else {
             when {
-                state == null -> {
-                    Text(
-                        text = "正在读取 DLsite Sound…",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                !Settings.canDrawOverlays(context) -> {
+                    message = "请先允许“显示在其他应用上层”。"
+                    openOverlaySettings(context)
                 }
 
-                !state.notificationAccessGranted -> {
-                    Text(
-                        text = "需要开启通知使用权，才能读取播放进度。",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Button(onClick = onOpenNotificationSettings) {
-                        Text("打开通知使用权设置")
-                    }
+                !hasNotificationAccess(context) -> {
+                    message = "请先开启通知使用权。"
+                    openNotificationAccessSettings(context)
                 }
 
-                state.error != null -> {
-                    Text(
-                        text = "读取失败：${state.error}",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-
-                !state.hasDlsiteSession -> {
-                    Text(
-                        text = "等待在 DLsite Sound 中播放音频…",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-
-                state.playbackState == null ||
-                    state.playbackState == PlaybackState.STATE_NONE ||
-                    state.playbackState == PlaybackState.STATE_STOPPED -> {
-                    Text(
-                        text = "DLsite Sound 当前没有播放。",
-                        style = MaterialTheme.typography.bodyMedium,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    ) != PackageManager.PERMISSION_GRANTED -> {
+                    notificationPermissionLauncher.launch(
+                        Manifest.permission.POST_NOTIFICATIONS,
                     )
                 }
 
                 else -> {
-                    val lineText = syncedLine?.line?.text
-                    when {
-                        lineText == null -> {
-                            Text(
-                                text = "尚未到第一句字幕",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
+                    startOverlayService(context, file)
+                    serviceRunning = true
+                    message = "悬浮字幕已启动。"
+                }
+            }
+        }
+    }
 
-                        lineText.isEmpty() -> {
-                            Text(
-                                text = "（当前没有字幕）",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+    Box(modifier = modifier) {
+        val watermarkSize = if (palette.isDark) 128.sp else 190.sp
+        Text(
+            text = String.format(Locale.US, "%02d", heroIndex + 1),
+            color = palette.headline.copy(alpha = if (palette.isDark) 0.035f else 0.04f),
+            fontFamily = FontFamily.Serif,
+            fontStyle = if (palette.isDark) FontStyle.Normal else FontStyle.Italic,
+            fontSize = watermarkSize,
+            lineHeight = watermarkSize,
+            letterSpacing = (-0.08f * watermarkSize.value).sp,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(
+                    x = if (palette.isDark) 24.dp else 8.dp,
+                    y = if (palette.isDark) 80.dp else 88.dp,
+                )
+                .clearAndSetSemantics {},
+        )
 
-                        else -> {
-                            Text(
-                                text = lineText,
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        }
-                    }
-
-                    val positionMs = state.estimatedPositionMs
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 23.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .background(palette.accent, CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = buildString {
-                            append(playbackStateLabel(state.playbackState))
-                            if (positionMs != null) {
-                                append(" · ")
-                                append(formatTimestamp(positionMs))
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = if (nowPlaying) "NOW PLAYING" else "NOW PREVIEWING",
+                        color = palette.accent,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 10.sp,
+                        letterSpacing = 2.sp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = String.format(Locale.US, "%02d — %02d", heroIndex + 1, totalLines),
+                        color = palette.muted,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.6.sp,
+                    )
+                }
+
+                Spacer(Modifier.height(15.dp))
+                Text(
+                    text = heroText,
+                    color = palette.headline,
+                    fontSize = heroFontSize,
+                    lineHeight = (heroFontSize.value * 1.44f).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.035f * heroFontSize.value).sp,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(13.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(17.dp).height(1.dp).background(palette.accent))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = heroMeta,
+                        color = palette.muted,
+                        fontSize = 15.sp,
+                        letterSpacing = 0.2.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 17.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    EditorialWave(
+                        color = palette.accent,
+                        modifier = Modifier.width(169.dp).height(26.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = timecode,
+                        color = palette.faint,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.3.sp,
+                        maxLines = 1,
+                    )
+                }
+
+                Spacer(Modifier.height(19.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = if (file.format == SubtitleFormat.LRC) "LRC" else "VTT",
+                            color = palette.accent,
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 10.sp,
+                            letterSpacing = 1.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = file.fileName,
+                            color = palette.text,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 0.2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = fileDetails(file),
+                            color = palette.faint,
+                            fontSize = 9.7.sp,
+                            letterSpacing = 0.45.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        onClick = onPickFile,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
+                    ) {
+                        Text(
+                            text = "更换",
+                            fontSize = 11.sp,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = "接下来 / UP NEXT",
+                    color = palette.faint,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.7.sp,
+                )
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 26.dp),
+                contentPadding = PaddingValues(top = 11.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                if (upcoming.isEmpty()) {
+                    item {
+                        Text(
+                            text = "已是最后一句。",
+                            color = palette.faint,
+                            fontSize = 12.5.sp,
+                        )
+                    }
+                } else {
+                    items(upcoming, key = { it.index }) { indexed ->
+                        LrcUpNextRow(indexed.value)
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .background(if (liveSyncEnabled) palette.accent else palette.faint, CircleShape),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "实时同步",
+                        color = palette.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    LrcSyncSwitch(
+                        checked = liveSyncEnabled,
+                        onCheckedChange = { liveSyncEnabled = it },
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                LiveSyncDetail(
+                    liveSyncEnabled = liveSyncEnabled,
+                    state = mediaState,
+                    onOpenNotificationSettings = { openNotificationAccessSettings(context) },
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "本地读取 · 不使用网络",
+                    color = palette.faint.copy(alpha = 0.76f),
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.66.sp,
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 11.dp, bottom = 8.dp),
+            ) {
+                LrcPrimaryAction(
+                    text = if (serviceRunning) "停止悬浮字幕" else "显示悬浮字幕",
+                    running = serviceRunning,
+                    onClick = overlayClick,
+                )
+                message?.let { text ->
+                    Spacer(Modifier.height(7.dp))
+                    Text(
+                        text = text,
+                        color = palette.muted,
+                        fontSize = 10.5.sp,
+                        lineHeight = 15.sp,
+                        letterSpacing = 0.2.sp,
                     )
                 }
             }
+        }
+    }
+}
+
+private fun heroFontSizeFor(text: String): TextUnit = when {
+    text.length > 52 -> 22.sp
+    text.length > 34 -> 26.sp
+    text.length > 22 -> 31.sp
+    else -> 35.sp
+}
+
+private fun formatClock(timeMs: Long): String {
+    val value = timeMs.coerceAtLeast(0L)
+    return String.format(
+        Locale.US,
+        "%02d:%02d",
+        value / 60_000L,
+        (value / 1_000L) % 60L,
+    )
+}
+
+private fun fileDetails(file: LoadedLrcFile): String = buildString {
+    append(file.charsetName)
+    append(" · ")
+    append(file.document.lines.size)
+    append(" 行")
+    if (file.format == SubtitleFormat.LRC) {
+        append(" · 偏移 ")
+        append(file.document.offsetMs)
+        append(" ms")
+    }
+}
+
+private fun playbackTimecode(
+    enabled: Boolean,
+    state: MediaSessionProbeState?,
+): String {
+    if (!enabled) return "预览模式"
+    val position = state?.estimatedPositionMs ?: return "等待播放"
+    val duration = state.durationMs
+    return if (duration != null && duration > 0L) {
+        "${formatClock(position)} — ${formatClock(duration)}"
+    } else {
+        formatClock(position)
+    }
+}
+
+@Composable
+private fun LrcUpNextRow(line: LrcLine) {
+    val palette = LocalLrcHudPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = formatClock(line.timeMs),
+            color = palette.faint,
+            fontFamily = FontFamily.Serif,
+            fontSize = 10.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.5.sp,
+            modifier = Modifier.width(36.dp),
+        )
+        Text(
+            text = line.text,
+            color = palette.muted,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.15.sp,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun EditorialWave(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val count = 34
+        val barWidth = 2.dp.toPx()
+        val gap = 3.dp.toPx()
+        for (index in 0 until count) {
+            val envelope = 0.24f + 0.76f * abs(sin((index / 33f) * Math.PI * 1.55f + 0.2f)).toFloat()
+            val signal = abs(sin(index * 0.73f + 0.8f)) * 0.68f +
+                abs(sin(index * 0.21f + 1.4f)) * 0.32f
+            val barHeight = (0.15f + signal * 0.85f) * envelope * size.height
+            drawRoundRect(
+                color = color.copy(alpha = 0.42f + 0.52f * envelope),
+                topLeft = Offset(index * (barWidth + gap), size.height / 2f - barHeight / 2f),
+                size = Size(barWidth, barHeight.coerceAtLeast(3.dp.toPx())),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LrcSyncSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val palette = LocalLrcHudPalette.current
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) palette.switchOn else palette.line,
+        animationSpec = tween(durationMillis = 280),
+        label = "syncTrack",
+    )
+    val knobOffset by animateDpAsState(
+        targetValue = if (checked) 17.dp else 3.dp,
+        animationSpec = tween(durationMillis = 280),
+        label = "syncKnob",
+    )
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .semantics { contentDescription = "实时同步" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(trackColor),
+        ) {
+            Box(
+                modifier = Modifier
+                .offset {
+                    IntOffset(knobOffset.roundToPx(), 3.dp.roundToPx())
+                }
+                    .size(14.dp)
+                    .background(if (checked) palette.switchKnob else palette.faint, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveSyncDetail(
+    liveSyncEnabled: Boolean,
+    state: MediaSessionProbeState?,
+    onOpenNotificationSettings: () -> Unit,
+) {
+    val palette = LocalLrcHudPalette.current
+    val style = Pair(10.sp, 14.5.sp)
+    when {
+        !liveSyncEnabled -> {
+            Text(
+                text = "开启后会跟随 DLsite Sound 播放进度",
+                color = palette.faint,
+                fontFamily = FontFamily.Serif,
+                fontSize = style.first,
+                lineHeight = style.second,
+                letterSpacing = 0.4.sp,
+            )
+        }
+
+        state == null -> {
+            Text(
+                text = "正在读取 DLsite Sound…",
+                color = palette.faint,
+                fontSize = style.first,
+                lineHeight = style.second,
+            )
+        }
+
+        !state.notificationAccessGranted -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "需要开启通知使用权，才能读取播放进度。",
+                    color = palette.muted,
+                    fontSize = 10.sp,
+                    lineHeight = 14.5.sp,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = "去开启",
+                    color = palette.accent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenNotificationSettings),
+                )
+            }
+        }
+
+        state.error != null -> {
+            Text(
+                text = "读取失败：${state.error}",
+                color = palette.error,
+                fontSize = 10.sp,
+                lineHeight = 14.5.sp,
+            )
+        }
+
+        !state.hasDlsiteSession -> {
+            Text(
+                text = "等待在 DLsite Sound 中播放音频…",
+                color = palette.faint,
+                fontSize = 10.sp,
+                lineHeight = 14.5.sp,
+            )
+        }
+
+        state.playbackState == null ||
+            state.playbackState == PlaybackState.STATE_NONE ||
+            state.playbackState == PlaybackState.STATE_STOPPED -> {
+            Text(
+                text = "DLsite Sound 当前没有播放。",
+                color = palette.faint,
+                fontSize = 10.sp,
+                lineHeight = 14.5.sp,
+            )
+        }
+
+        else -> {
+            val title = state.title?.trim()?.takeIf { it.isNotEmpty() }
+            val source = buildString {
+                append("DLsite Sound")
+                if (title != null) {
+                    append(" · ")
+                    append(title)
+                }
+            }
+            Text(
+                text = source,
+                color = palette.faint,
+                fontFamily = FontFamily.Serif,
+                fontSize = 10.sp,
+                lineHeight = 14.5.sp,
+                letterSpacing = 0.4.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LrcPrimaryAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    running: Boolean = false,
+) {
+    val palette = LocalLrcHudPalette.current
+    val shape = RoundedCornerShape(15.dp)
+    val background = if (running) Color.Transparent else palette.buttonBackground
+    val content = if (running) palette.text else palette.buttonContent
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(shape)
+            .background(background)
+            .then(if (running) Modifier.border(1.dp, palette.line, shape) else Modifier)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(R.drawable.ic_primary_wave),
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = text,
+                color = content,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+            )
         }
     }
 }
@@ -757,83 +1331,30 @@ private fun currentSyncedLine(
     return LrcSynchronizer.currentLine(document, positionMs)
 }
 
-@Composable
-private fun LrcLineRow(
-    line: LrcLine,
-    highlighted: Boolean,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = if (highlighted) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                } else {
-                    Color.Transparent
-                },
-                shape = RoundedCornerShape(12.dp),
-            )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(22.dp)
-                .background(
-                    color = if (highlighted) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        Color.Transparent
-                    },
-                    shape = RoundedCornerShape(50),
-                ),
-        )
-        Text(
-            text = formatTimestamp(line.timeMs),
-            modifier = Modifier.width(104.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
-            color = if (highlighted) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-        Text(
-            text = line.text.ifEmpty { "（空字幕）" },
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (highlighted) FontWeight.Medium else FontWeight.Normal,
-            color = if (line.text.isEmpty()) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-        )
+private fun startOverlayService(context: Context, file: LoadedLrcFile) {
+    WorkLibraryStore.clearActiveWork(context)
+    OverlayLrcStore.save(context, file)
+    ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+}
+
+private fun openOverlaySettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        "package:${context.packageName}".toUri(),
+    )
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+        }
     }
 }
 
-private fun playbackStateLabel(state: Int?): String = when (state) {
-    PlaybackState.STATE_PLAYING -> "播放中"
-    PlaybackState.STATE_PAUSED -> "已暂停"
-    PlaybackState.STATE_STOPPED -> "已停止"
-    PlaybackState.STATE_BUFFERING -> "缓冲中"
-    PlaybackState.STATE_CONNECTING -> "连接中"
-    PlaybackState.STATE_FAST_FORWARDING -> "快进中"
-    PlaybackState.STATE_REWINDING -> "快退中"
-    PlaybackState.STATE_ERROR -> "出错"
-    PlaybackState.STATE_NONE, null -> "无状态"
-    else -> "其他状态（$state）"
-}
-
-private fun formatTimestamp(timeMs: Long): String {
-    val value = timeMs.coerceAtLeast(0L)
-    val minutes = value / 60_000L
-    val seconds = (value / 1_000L) % 60L
-    val millis = value % 1_000L
-    return String.format(Locale.US, "[%02d:%02d.%03d]", minutes, seconds, millis)
+private fun openNotificationAccessSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
 }
 
 private const val LIVE_SYNC_POLL_INTERVAL_MS = 100L

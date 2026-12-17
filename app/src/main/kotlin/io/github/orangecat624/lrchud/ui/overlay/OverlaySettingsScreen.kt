@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.overlay.OverlaySettings
+import io.github.orangecat624.lrchud.ui.theme.ThemeMode
+import io.github.orangecat624.lrchud.ui.theme.ThemeSettings
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -80,6 +82,7 @@ fun OverlaySettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val themeSettings = remember(context) { ThemeSettings.get(context) }
     var maxFontSizeSp by remember { mutableStateOf(OverlaySettings.fontSizeSp(context)) }
     var fontFamily by remember { mutableStateOf(OverlaySettings.fontFamily(context)) }
     var textColor by remember { mutableStateOf(OverlaySettings.textColor(context)) }
@@ -126,6 +129,25 @@ fun OverlaySettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            SectionTitle("应用外观")
+            Text(
+                "「自动」跟随系统白昼 / 夜间。手动选择后以手动为准，主界面的太阳 / 月亮按钮也会切换到这里。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ThemeMode.values().forEach { option ->
+                    FilterChip(
+                        selected = themeSettings.mode == option,
+                        onClick = { themeSettings.select(option) },
+                        label = { Text(option.label) },
+                    )
+                }
+            }
 
             SectionTitle("文字")
             SettingSlider(
