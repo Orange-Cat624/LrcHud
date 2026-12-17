@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,6 +98,7 @@ import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.lrc.LrcLoadException
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
 import io.github.orangecat624.lrchud.lrc.SubtitleFormat
+import io.github.orangecat624.lrchud.lrc.SubtitleParser
 import io.github.orangecat624.lrchud.lrc.loadLrcFile
 import io.github.orangecat624.lrchud.media.MediaSessionProbeState
 import io.github.orangecat624.lrchud.media.hasNotificationAccess
@@ -111,7 +113,9 @@ import io.github.orangecat624.lrchud.ui.theme.ThemeMode
 import io.github.orangecat624.lrchud.ui.theme.ThemeSettings
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialDialog
 import io.github.orangecat624.lrchud.ui.tutorial.TutorialPreferences
+import io.github.orangecat624.lrchud.works.Work
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
+import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
 import java.io.IOException
 import java.util.Locale
 import kotlin.math.abs
@@ -128,6 +132,17 @@ private sealed interface LrcPreviewUiState {
     data class Loaded(val file: LoadedLrcFile) : LrcPreviewUiState
     data class Error(val message: String) : LrcPreviewUiState
 }
+
+private data class ActiveWorkPreview(
+    val workId: String,
+    val workName: String,
+    val trackTitle: String?,
+    val notificationAccessGranted: Boolean,
+    val matchedSubtitleName: String?,
+    val file: LoadedLrcFile?,
+    val parseFailed: Boolean,
+    val probeError: String?,
+)
 
 private enum class LrcMainTab {
     SUBTITLES,
@@ -175,6 +190,39 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
 
     val pickFile: () -> Unit = { filePicker.launch(arrayOf("*/*")) }
 
+    var activeWorkPreview by remember { mutableStateOf<ActiveWorkPreview?>(null) }
+    LaunchedEffect(Unit) {
+        var knownWorkId: String? = null
+        var knownRevision = Long.MIN_VALUE
+        var loadedWork: Work? = null
+        while (isActive) {
+            val workId = WorkLibraryStore.activeWorkId(context)
+            val revision = WorkLibraryStore.activeWorkRevision(context)
+            if (workId != knownWorkId || revision != knownRevision) {
+                knownWorkId = workId
+                knownRevision = revision
+                loadedWork = withContext(Dispatchers.IO) {
+                    if (workId == null) {
+                        null
+                    } else {
+                        WorkLibraryStore.loadAll(context).firstOrNull { it.id == workId }
+                    }
+                }
+                if (loadedWork == null) activeWorkPreview = null
+            }
+            val work = loadedWork
+            if (work != null) {
+                val nextPreview = withContext(Dispatchers.IO) {
+                    buildActiveWorkPreview(context, work, activeWorkPreview)
+                }
+                if (nextPreview != activeWorkPreview) activeWorkPreview = nextPreview
+            } else {
+                activeWorkPreview = null
+            }
+            delay(ACTIVE_WORK_POLL_INTERVAL_MS)
+        }
+    }
+
     LaunchedEffect(selectedUri, loadRequest) {
         val uriString = selectedUri
         if (uriString == null) {
@@ -204,19 +252,22 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
             }
         }
         uiState = loadedState
-        if (loadedState is LrcPreviewUiState.Loaded && OverlayService.isRunning) {
+        if (loadedState is LrcPreviewUiState.Loaded) {
             val wasFollowingWork = WorkLibraryStore.activeWorkId(context) != null
             WorkLibraryStore.clearActiveWork(context)
-            val overlayText = withContext(Dispatchers.IO) { OverlayLrcStore.loadText(context) }
-            if (wasFollowingWork || overlayText != loadedState.file.sourceText) {
-                withContext(Dispatchers.IO) {
-                    OverlayLrcStore.save(context, loadedState.file)
+            activeWorkPreview = null
+            if (OverlayService.isRunning) {
+                val overlayText = withContext(Dispatchers.IO) { OverlayLrcStore.loadText(context) }
+                if (wasFollowingWork || overlayText != loadedState.file.sourceText) {
+                    withContext(Dispatchers.IO) {
+                        OverlayLrcStore.save(context, loadedState.file)
+                    }
+                    ContextCompat.startForegroundService(
+                        context,
+                        Intent(context, OverlayService::class.java),
+                    )
+                    Toast.makeText(context, "悬浮字幕已更新", Toast.LENGTH_SHORT).show()
                 }
-                ContextCompat.startForegroundService(
-                    context,
-                    Intent(context, OverlayService::class.java),
-                )
-                Toast.makeText(context, "悬浮字幕已更新", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -241,25 +292,51 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
                 },
             )
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                when (val state = uiState) {
-                    LrcPreviewUiState.Empty -> LrcEmptyContent(
+                val workPreview = activeWorkPreview
+                val workFile = workPreview?.file
+                when {
+                    workPreview != null && workFile != null -> key(workPreview.workId) {
+                        LrcLoadedContent(
+                            modifier = Modifier.fillMaxSize(),
+                            file = workFile,
+                            onPickFile = openWorks,
+                            changeLabel = "更换作品",
+                            autoFollowInitially = true,
+                            sourceIsWork = true,
+                            workName = workPreview.workName,
+                            trackTitle = workPreview.trackTitle,
+                        )
+                    }
+
+                    workPreview != null -> LrcWorkWaitingContent(
                         modifier = Modifier.fillMaxSize(),
-                        onPickFile = pickFile,
+                        preview = workPreview,
                         onOpenWorks = openWorks,
+                        onOpenPermissions = {
+                            context.startActivity(Intent(context, PermissionsActivity::class.java))
+                        },
                     )
 
-                    LrcPreviewUiState.Loading -> LrcLoadingContent(Modifier.fillMaxSize())
-                    is LrcPreviewUiState.Error -> LrcErrorContent(
-                        modifier = Modifier.fillMaxSize(),
-                        message = state.message,
-                        onPickFile = pickFile,
-                    )
+                    else -> when (val state = uiState) {
+                        LrcPreviewUiState.Empty -> LrcEmptyContent(
+                            modifier = Modifier.fillMaxSize(),
+                            onPickFile = pickFile,
+                            onOpenWorks = openWorks,
+                        )
 
-                    is LrcPreviewUiState.Loaded -> LrcLoadedContent(
-                        modifier = Modifier.fillMaxSize(),
-                        file = state.file,
-                        onPickFile = pickFile,
-                    )
+                        LrcPreviewUiState.Loading -> LrcLoadingContent(Modifier.fillMaxSize())
+                        is LrcPreviewUiState.Error -> LrcErrorContent(
+                            modifier = Modifier.fillMaxSize(),
+                            message = state.message,
+                            onPickFile = pickFile,
+                        )
+
+                        is LrcPreviewUiState.Loaded -> LrcLoadedContent(
+                            modifier = Modifier.fillMaxSize(),
+                            file = state.file,
+                            onPickFile = pickFile,
+                        )
+                    }
                 }
             }
             LrcBottomBar(
@@ -604,15 +681,15 @@ private fun LrcEmptyContent(
                 )
                 Spacer(Modifier.height(25.dp))
                 Text(
-                    text = "还没有字幕。",
+                    text = "从一部作品开始。",
                     color = palette.headline,
-                    fontSize = 30.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.4).sp,
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "选一个字幕文件。\n字幕会跟着 DLsite Sound 的进度走。",
+                    text = "选定作品后，字幕会跟着 DLsite Sound 的进度，\n自动出现在这里。",
                     color = palette.muted,
                     fontSize = 14.sp,
                     lineHeight = 23.sp,
@@ -636,15 +713,15 @@ private fun LrcEmptyContent(
                 }
             }
         }
-        LrcPrimaryAction(text = "选择字幕文件", onClick = onPickFile)
+        LrcPrimaryAction(text = "选择作品", onClick = onOpenWorks)
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TextButton(
-                onClick = onOpenWorks,
+                onClick = onPickFile,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
             ) {
-                Text("打开作品字幕夹", fontSize = 12.sp, letterSpacing = 0.2.sp)
+                Text("只有一个字幕文件？手动选择", fontSize = 12.sp, letterSpacing = 0.2.sp)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -689,14 +766,95 @@ private fun LrcErrorContent(
 }
 
 @Composable
+private fun LrcWorkWaitingContent(
+    modifier: Modifier,
+    preview: ActiveWorkPreview,
+    onOpenWorks: () -> Unit,
+    onOpenPermissions: () -> Unit,
+) {
+    val palette = LocalLrcHudPalette.current
+    val hasAccess = preview.notificationAccessGranted
+    val message = when {
+        !hasAccess -> "需要通知使用权，才能读取 DLsite Sound 的播放进度。"
+        preview.probeError != null -> "读取播放进度失败：${preview.probeError}"
+        preview.trackTitle == null -> "在 DLsite Sound 里播放这部作品的章节，字幕会自动出现在这里。"
+        preview.parseFailed -> "已匹配到「${preview.matchedSubtitleName ?: "字幕文件"}」，但这个字幕无法解析。"
+        else -> "「${preview.trackTitle}」还没有匹配到字幕。到作品字幕夹里重新扫描，或为这一章手动绑定字幕。"
+    }
+
+    Column(modifier = modifier.padding(horizontal = 16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(
+                    painter = painterResource(R.drawable.ic_brand_cat_large),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, palette.line, CircleShape),
+                )
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    text = "正在跟随作品",
+                    color = palette.accent,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = preview.workName,
+                    color = palette.headline,
+                    fontSize = 25.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.4).sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = message,
+                    color = if (preview.probeError != null && hasAccess) palette.error else palette.muted,
+                    fontSize = 14.sp,
+                    lineHeight = 23.sp,
+                    letterSpacing = 0.2.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (hasAccess) {
+            LrcPrimaryAction(text = "打开作品字幕夹", onClick = onOpenWorks)
+        } else {
+            LrcPrimaryAction(text = "去开启权限", onClick = onOpenPermissions)
+        }
+        Spacer(Modifier.height(15.dp))
+    }
+}
+
+@Composable
 private fun LrcLoadedContent(
     modifier: Modifier,
     file: LoadedLrcFile,
     onPickFile: () -> Unit,
+    changeLabel: String = "更换",
+    autoFollowInitially: Boolean = false,
+    sourceIsWork: Boolean = false,
+    workName: String? = null,
+    trackTitle: String? = null,
 ) {
     val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
-    var liveSyncEnabled by rememberSaveable { mutableStateOf(false) }
+    var liveSyncEnabled by rememberSaveable { mutableStateOf(autoFollowInitially) }
     var mediaState by remember { mutableStateOf<MediaSessionProbeState?>(null) }
     var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -721,10 +879,21 @@ private fun LrcLoadedContent(
         }
     }
 
+    val startCurrentSourceOverlay: () -> Unit = {
+        if (sourceIsWork) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, OverlayService::class.java),
+            )
+        } else {
+            startOverlayService(context, file)
+        }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        startOverlayService(context, file)
+        startCurrentSourceOverlay()
         serviceRunning = true
         message = if (granted) {
             "悬浮字幕已启动。"
@@ -748,7 +917,8 @@ private fun LrcLoadedContent(
     val heroText = heroLine?.text?.takeIf { it.isNotBlank() } ?: "（这一句没有字幕文字）"
     val heroFontSize = heroFontSizeFor(heroText)
     val timecode = playbackTimecode(liveSyncEnabled, mediaState)
-    val heroMeta = file.document.metadata["ti"]?.trim()?.takeIf { it.isNotEmpty() }
+    val heroMeta = trackTitle?.trim()?.takeIf { it.isNotEmpty() }
+        ?: file.document.metadata["ti"]?.trim()?.takeIf { it.isNotEmpty() }
         ?: "第 ${heroIndex + 1} 句 · ${formatClock(heroLine?.timeMs ?: 0L)}"
     val upcoming = remember(file.document, heroIndex) {
         file.document.lines.withIndex().drop(heroIndex + 1).filter { (_, line) -> line.text.isNotBlank() }
@@ -786,7 +956,7 @@ private fun LrcLoadedContent(
                 }
 
                 else -> {
-                    startOverlayService(context, file)
+                    startCurrentSourceOverlay()
                     serviceRunning = true
                     message = "悬浮字幕已启动。"
                 }
@@ -918,7 +1088,7 @@ private fun LrcLoadedContent(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = fileDetails(file),
+                            text = fileDetails(file, workName),
                             color = palette.faint,
                             fontSize = 9.7.sp,
                             letterSpacing = 0.45.sp,
@@ -933,7 +1103,7 @@ private fun LrcLoadedContent(
                         colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
                     ) {
                         Text(
-                            text = "更换",
+                            text = changeLabel,
                             fontSize = 11.sp,
                             textDecoration = TextDecoration.Underline,
                         )
@@ -1053,8 +1223,8 @@ private fun formatClock(timeMs: Long): String {
     )
 }
 
-private fun fileDetails(file: LoadedLrcFile): String = buildString {
-    append(file.charsetName)
+private fun fileDetails(file: LoadedLrcFile, workName: String?): String = buildString {
+    append(workName?.trim()?.takeIf { it.isNotEmpty() } ?: file.charsetName)
     append(" · ")
     append(file.document.lines.size)
     append(" 行")
@@ -1063,6 +1233,49 @@ private fun fileDetails(file: LoadedLrcFile): String = buildString {
         append(file.document.offsetMs)
         append(" ms")
     }
+}
+
+private fun buildActiveWorkPreview(
+    context: Context,
+    work: Work,
+    previous: ActiveWorkPreview?,
+): ActiveWorkPreview {
+    val probe = readMediaSessionProbe(context)
+    val title = probe.title?.trim()?.takeIf { it.isNotEmpty() }
+    val matched = if (probe.notificationAccessGranted) {
+        WorkSubtitleMatcher.match(title, work)
+    } else {
+        null
+    }
+    val cachedFile = previous?.file?.takeIf {
+        matched != null && it.fileName == matched.fileName && it.sourceText == matched.text
+    }
+    val parsed = if (matched != null && cachedFile == null) {
+        SubtitleParser.parseForFile(matched.fileName, matched.text)
+    } else {
+        null
+    }
+    val file = cachedFile ?: if (matched != null && parsed != null) {
+        LoadedLrcFile(
+            fileName = matched.fileName,
+            charsetName = "作品库",
+            sourceText = matched.text,
+            format = parsed.format,
+            document = parsed.document,
+        )
+    } else {
+        null
+    }
+    return ActiveWorkPreview(
+        workId = work.id,
+        workName = work.name,
+        trackTitle = title,
+        notificationAccessGranted = probe.notificationAccessGranted,
+        matchedSubtitleName = matched?.fileName,
+        file = file,
+        parseFailed = matched != null && file == null,
+        probeError = probe.error,
+    )
 }
 
 private fun playbackTimecode(
@@ -1358,3 +1571,4 @@ private fun openNotificationAccessSettings(context: Context) {
 }
 
 private const val LIVE_SYNC_POLL_INTERVAL_MS = 100L
+private const val ACTIVE_WORK_POLL_INTERVAL_MS = 400L

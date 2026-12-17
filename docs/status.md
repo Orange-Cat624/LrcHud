@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-18。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：0.14.0（versionCode 21）
+- 当前版本：0.14.1（versionCode 22）
 - 开发工程路径：`D:\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A），Android 16，OriginOS 6
 - 目标播放器：DLsite Sound 2.26.1，包名 `jp.co.eisys.dlsitesound`
@@ -34,6 +34,7 @@
 
 - 紫色主题、橘色点缀、橘猫气泡装饰和主界面重排；
 - 0.14.0 主界面重做为「唱片内页」：当前句大字页 + 可滚动「接下来」+ 顶部权限 / 主题 / 更多 + 底部唯一悬浮字幕主按钮和字幕 / 作品 / 设置三个导航；空状态、错误状态与加载状态一并重排。白昼 / 夜间 / 自动主题由 `ThemeSettings` 持久化，默认自动跟随系统；
+- 0.14.1：空状态唯一主按钮是「选择作品」（进入作品字幕夹），「只有一个字幕文件？手动选择」降为文字入口；激活作品时主界面用 `MediaSessionProbe` 的章节标题调用 `WorkSubtitleMatcher.match`，经 `SubtitleParser.parseForFile` 解析后自动以 liveSync 载入，跟随当前句、接下来列表和时间码。没有可显示字幕时显示作品等待 / 权限 / 绑定状态，而不是空状态。主界面启动悬浮字幕保留 active work；
 - 桌面图标：保留用户提供的“橘猫听歌入睡”素材（0.10.1）。0.10.4 把主体缩入自适应图标安全圆并移除会越界的 Zzz 和音符；0.10.5 去掉左耳罩下多余的螺旋耳机线并把主体放大到 69dp。保留青绿色耳机、暖色渐变、光晕和同心唱片纹；旧系统使用圆角方形/圆形兼容 WebP；没有提供单色主题图层；
 - 歌词式悬浮字幕：`RecyclerView` 垂直列表、当前句高亮居中、随机进度更新；
 - 歌词平滑自动跟随（0.11.0）：换行前约 360 ms 开始预滚动，按距离以 220–340 ms 的减速缓动居中；首尾有留白，第一句和最后一句也能居中。换行时通常只更新前后两行，字号变化时才全量刷新；手指拖动会取消自动滚动，停止约 3 秒后用同一套动画回到当前句；
@@ -143,6 +144,16 @@
 - 真机 debug 0.14.0（iQOO Neo10，1260×2800，560 dpi）验证：系统文件选择器导入合成 42 行 LRC；白昼 / 夜间一键切换及从设置选回自动；系统深浅色切换时自动跟随；关闭 / 开启实时同步并显示等待 DLsite Sound 状态；主按钮启动 / 停止悬浮字幕与原位描边状态；底部作品 / 设置导航和系统返回。合成测试字幕与 UIAutomator 文件已从手机清理，主题留在自动，系统深浅色恢复为测试前的否。截图与说明见 [editorial-main/README.md](editorial-main/README.md)。
 - 新增 `ThemeModeTest` 3 个：自动跟随系统、白昼覆盖系统深色、夜间覆盖系统浅色；JVM 73 个测试通过，`lintDebug` 0 error（37 warning / 9 hint）。
 
+### 作品优先入口与主界面跟播（2026-12-18，0.14.1）
+
+- 用户反馈：有作品库后，「选择字幕文件」不应是空状态主按钮；并且在作品字幕夹点「跟随播放」后，主界面也应该显示字幕并自动跟随，而不只是悬浮窗。
+- `LrcPreviewScreen` 现在每 400 ms 观察 `WorkLibraryStore.activeWorkId` 与 `activeWorkRevision`（works.json 修改时间）；有激活作品时优先于单文件 `uiState`。读取媒体会话标题后用 `WorkSubtitleMatcher.match` 匹配，经 `SubtitleParser.parseForFile` 解析成 `LoadedLrcFile` 并载入主界面；revision 或标题变化时重新匹配。解析结果按「文件名 + 原文」在相邻采样间缓存，不重复解析同一份字幕。
+- 作品模式默认 `liveSyncEnabled = true`，沿用 100 ms 的 `readMediaSessionProbe` 与 `LrcSynchronizer.currentLine`；顶部显示 `NOW PLAYING`，文件信息显示作品名，文件操作变为「更换作品」并返回作品字幕夹。`sourceIsWork` 时主按钮启动 `OverlayService` 不再调用 `startOverlayService` 的 clearActiveWork/单文件保存路径，因此主界面和悬浮窗都跟随同一作品；停止悬浮字幕不会清掉 active work。
+- 有 active work 但无媒体标题、无通知使用权、无匹配字幕或字幕不可解析时，显示 `LrcWorkWaitingContent`（作品名 + 具体提示 + 去权限 / 打开作品字幕夹），不会显示成「还没有字幕」。
+- 空状态文案改为「从一部作品开始。」；主按钮「选择作品」打开作品字幕夹；单文件导入降为「只有一个字幕文件？手动选择」文字入口。
+- 真机 debug 0.14.1 验证：使用手机已有的一个作品与暂停中的 DLsite Sound 会话，从作品字幕夹点「跟随播放」返回主界面后直接显示 `NOW PLAYING`、匹配字幕当前句、`更换作品`，实时同步自动开启；在主界面停止再启动悬浮字幕，active work 保持，主界面再次回到 `NOW PLAYING`。验证结束时保持该作品跟随和悬浮服务运行。未在真实播放中切到下一章验证跨章节刷新；该路径由 `WorkSubtitleMatcher` 既有测试和每次 400 ms 的标题变化重匹配覆盖。
+- JVM 73 个测试仍通过；`lintDebug` 0 error；0.14.1 的 `assembleDebug` / `assembleRelease` 通过，release 已 `apksigner verify`。
+
 ### 基础功能回归（0.9.0 及以前）
 
 - 悬浮字幕显示、拖动、暂停/继续、拖动进度、倍速变化、横竖屏旋转、通知栏停止、点击穿透、位置记忆均已真机验证；
@@ -162,8 +173,8 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 
 - 当前 73 个 JVM 单元测试通过（0.13.2 删除了 6 个 `ScreenOffAutoExitTimerTest`；审计修复新增 3 个 `WorkLibraryFileTest`；0.14.0 新增 3 个 `ThemeModeTest`）；
 - 2026-12-18 审计修复：`lintDebug` 通过（0 error）；`LyricOverlayView` 改用 API 29+ 的 `LineBreaker` 简单断行常量并保留 API 26 回退；`WorkLibraryStore` 改为同目录临时文件 + fsync + 原子重命名，并在成功写入后更新 `works.json.bak`，主文件损坏时回退读取备份；
-- 0.14.0 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
-- 当前手机安装的是 debug 0.14.0；0.14.0 release APK 已生成但尚未替换安装；
+- 0.14.1 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
+- 当前手机安装的是 debug 0.14.1；0.14.1 release APK 已生成但尚未替换安装；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
 - 应用没有申请 `INTERNET` 权限。
@@ -182,7 +193,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 下一步建议：
 
 1. 将手机切换到正式签名版本并重新授予权限；
-2. 发布 GitHub Release（0.14.0）；
+2. 发布 GitHub Release（0.14.1）；
 3. 在真实播放中用“下一首”确认作品切章后自动切换，并继续添加、校验其余作品；
 4. 继续处理进程恢复、分屏等已知限制。
 

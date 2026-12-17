@@ -176,6 +176,9 @@ object WorkLibraryStore {
         return loadAll(context).firstOrNull { it.id == id }
     }
 
+    fun activeWorkRevision(context: Context): Long =
+        File(context.filesDir, FILE_NAME).lastModified()
+
     private fun preferences(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
