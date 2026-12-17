@@ -165,7 +165,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 官方安装器因下载 PyTorch 时的 TLS 网络问题失败，之后用校验过 SHA-256 的阿里云 PyTorch 镜像 wheel 手动补齐；因此 Windows“已安装应用”没有登记也没有官方卸载程序，桌面/开始菜单快捷方式已手动建立。
 - Windows 桌面伴侣「LrcPress · 幕读字幕工坊」已于 2026-12-17 独立开源到 <https://github.com/Orange-Cat624/LrcPress>，本机源码在 `D:\LrcPress`；LrcHud 仓库不再包含桌面伴侣源码。
 - 批量流水线：递归找作品文件夹音频 → WhisperJAV 日语转写为 SRT → WhisperJAV 翻译 CLI 译成中文 → 转成同名 LRC。默认 `balanced`、`aggressive`、DeepSeek 翻译（需要 `DEEPSEEK_API_KEY`），可换 Ollama。
-- 2026-12-17 用 90 秒作品样本和完整 453.7 秒音频跑通默认 `large-v2` + DeepSeek 的真实流程（完整音频生成 57 行 LRC；DeepSeek 需直连绕开系统代理；默认模型已下载并校验）。桌面图形界面「LrcPress · 幕读字幕工坊」（pywebview）已通过真实样本的选文件夹→开始→生成→完成页自动化冒烟。成功音频的 LRC 统一写入 `作品文件夹\字幕\`，并自动删除 SRT、`.subtrans`、`raw_subs`、运行清单等中间文件；旧位置 LRC 会自动迁移，完整作品文件夹已按新规则整理。多章节作品的全量批处理尚未验证；FireRedVAD（Fidelity 用）也尚未下载。详见 [whisperjav-pipeline.md](whisperjav-pipeline.md)。
+- 2026-12-17 用 90 秒作品样本和完整 453.7 秒音频跑通默认 `large-v2` + DeepSeek 的真实流程（完整音频生成 57 行 LRC；DeepSeek 需直连绕开系统代理；默认模型已下载并校验）。桌面图形界面「LrcPress · 幕读字幕工坊」（pywebview）已通过真实样本的选文件夹→开始→生成→完成页自动化冒烟。成功音频的 LRC 统一写入 `作品文件夹\字幕\`，并自动删除 SRT、`.subtrans`、`raw_subs`、运行清单等中间文件；旧位置 LRC 会自动迁移，完整作品文件夹已按新规则整理。用户反馈多章节作品整批处理也正常；FireRedVAD（Fidelity 用）尚未下载。详见 [whisperjav-pipeline.md](whisperjav-pipeline.md)。
 
 ## 注意
 
