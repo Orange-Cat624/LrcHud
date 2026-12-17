@@ -60,11 +60,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -916,10 +918,16 @@ private fun LrcLoadedContent(
     } else {
         null
     }
+    var pausedPreviewIndex by remember(file.document) { mutableStateOf<Int?>(null) }
     val firstLineIndex = remember(file.document) {
         file.document.lines.indexOfFirst { it.text.isNotBlank() }.let { if (it < 0) 0 else it }
     }
-    val heroIndex = syncedLine?.lineIndex ?: firstLineIndex
+    val heroIndex = syncedLine?.lineIndex
+        ?: pausedPreviewIndex?.takeIf { it in file.document.lines.indices }
+        ?: firstLineIndex
+    LaunchedEffect(syncedLine?.lineIndex, file.document) {
+        if (syncedLine != null) pausedPreviewIndex = syncedLine.lineIndex
+    }
     val totalLines = file.document.lines.size
     val nowPlaying = syncedLine != null
     val timecode = playbackTimecode(liveSyncEnabled, mediaState)
@@ -1076,6 +1084,8 @@ private fun LrcLoadedContent(
                 ) {
                     EditorialWave(
                         color = palette.accent,
+                        isPlaying = liveSyncEnabled &&
+                            mediaState?.playbackState == PlaybackState.STATE_PLAYING,
                         modifier = Modifier.width(169.dp).height(26.dp),
                     )
                     Spacer(Modifier.weight(1f))
@@ -1359,16 +1369,29 @@ private fun playbackTimecode(
 @Composable
 private fun EditorialWave(
     color: Color,
+    isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var previousFrame = withFrameNanos { it }
+        while (isActive) {
+            val now = withFrameNanos { it }
+            val stepSeconds = (now - previousFrame).coerceIn(0L, 50_000_000L) / 1_000_000_000f
+            phase.floatValue = (phase.floatValue + stepSeconds * 3.4f) % 6.2831855f
+            previousFrame = now
+        }
+    }
     Canvas(modifier) {
+        val currentPhase = phase.floatValue
         val count = 34
         val barWidth = 2.dp.toPx()
         val gap = 3.dp.toPx()
         for (index in 0 until count) {
             val envelope = 0.24f + 0.76f * abs(sin((index / 33f) * Math.PI * 1.55f + 0.2f)).toFloat()
-            val signal = abs(sin(index * 0.73f + 0.8f)) * 0.68f +
-                abs(sin(index * 0.21f + 1.4f)) * 0.32f
+            val signal = abs(sin(index * 0.73f + 0.8f + currentPhase * 1.3f)) * 0.68f +
+                abs(sin(index * 0.21f + 1.4f - currentPhase * 0.95f)) * 0.32f
             val barHeight = (0.15f + signal * 0.85f) * envelope * size.height
             drawRoundRect(
                 color = color.copy(alpha = 0.42f + 0.52f * envelope),
