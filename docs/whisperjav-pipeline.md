@@ -75,9 +75,16 @@ FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时
 - 用合成 SRT 验证了批处理的跳过翻译分支与 SRT → LRC 转换：输出
   `[00:01.20]你好` / `[01:02.50]晚安`，报告与汇总计数正确。
 - 用临时文件夹验证了音频递归发现、排序和可选的同名去重；`--check-environment` 显示安装目录和 CLI 均 OK。
+- 2026-12-17 用 `test\trial` 中一段 90 秒的作品 WAV（`#1.図書室での告白.wav`）跑通真实全流程：
+  默认 `balanced` + `aggressive` + `large-v2` → 日文 SRT 9 条；DeepSeek 日译中并分段 → 中文 SRT 12 条；
+  → 12 行同名 LRC。产物在 `D:\App\WhisperJAV-LrcHud\test\trial`。
+- 首次转写默认 `large-v2` 的下载经香港03节点（关闭 Hugging Face Xet 后）完成了约 2.67GB，剩余约 413MB 通过 HTTP Range 补齐；
+  模型文件 SHA-256 校验为 `bf2a…0333a`。DeepSeek API 需要绕开系统代理直连，否则 TLS 握手失败。
+- 发现 WhisperJAV 默认会在末尾加技术签名（`WhisperJAV 1.10.4 | ...`）；流水线后续加 `--no-signature`，并在 SRT→LRC 时过滤该行。
+  本次试验的 SRT 也已清理签名，LRC 实际为 12 行。
 
 尚未验证：
 
-- 没有用真实音频跑完整 WhisperJAV 转写（需要首次下载模型）；也没有调用真实翻译 API（没有 API Key）。
+- 只验证了 90 秒片段；同一文件的完整 453.7 秒音频和整部作品还没有跑。
 - FireRedVAD 尚未下载，因此不要把这台机器描述为 Fidelity 模式已验证。
 - GUI 仅验证了进程可以启动；未在 GUI 中完整走完一次转写。

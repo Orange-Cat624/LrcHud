@@ -164,7 +164,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 2026-12-17 在开发电脑安装了 WhisperJAV 1.10.4（`D:\App\WhisperJAV`），GPU 为 RTX 4060 Laptop 8GB，PyTorch 2.11.0+cu130；`whisperjav --check` 通过。
 - 官方安装器因下载 PyTorch 时的 TLS 网络问题失败，之后用校验过 SHA-256 的阿里云 PyTorch 镜像 wheel 手动补齐；因此 Windows“已安装应用”没有登记也没有官方卸载程序，桌面/开始菜单快捷方式已手动建立。
 - 批量流水线在 `D:\App\WhisperJAV-LrcHud`：递归找作品文件夹音频 → WhisperJAV 日语转写为 SRT → WhisperJAV 翻译 CLI 译成中文 → 转成同名 LRC。默认 `balanced`、`aggressive`、DeepSeek 翻译（需要 `DEEPSEEK_API_KEY`），可换 Ollama。
-- 流水线的合成 SRT → LRC 分支、参数与 `--check-environment` 已验证；没有跑真实音频转写或真实 API（首次运行还会下载默认模型），FireRedVAD（Fidelity 用）也尚未下载。详见 [whisperjav-pipeline.md](whisperjav-pipeline.md)。
+- 2026-12-17 用 90 秒作品样本跑通默认 `large-v2` + DeepSeek 的真实流程：9 条日文 SRT → 12 条中文 SRT → 12 行同名 LRC（DeepSeek 需直连绕开系统代理；默认模型已下载并校验）。其余 453.7 秒的完整音频/整部作品尚未跑；FireRedVAD（Fidelity 用）也尚未下载。详见 [whisperjav-pipeline.md](whisperjav-pipeline.md)。
 
 ## 注意
 
