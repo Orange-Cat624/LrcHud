@@ -10,8 +10,8 @@
 
 ## 安装
 
-- WhisperJAV **1.10.4**：`D:\App\WhisperJAV`
-- 独立 Python 环境：`D:\App\WhisperJAV\python.exe`
+- WhisperJAV **1.10.4**：`D:\LrcPress\runtime\WhisperJAV`
+- 独立 Python 环境：`D:\LrcPress\runtime\WhisperJAV\python.exe`
 - PyTorch **2.11.0+cu130**、CuBLAS 12、CUDA 13.0，RTX 4060 Laptop GPU（8GB）
 - 桌面快捷方式：`WhisperJAV v1.10.4.lnk`；开始菜单也有同名快捷方式
 - `whisperjav --version`：`WhisperJAV 1.10.4`
@@ -28,18 +28,18 @@
 2. 校验 SHA-256 与官方 PyTorch index 一致
    - torch: `339801f2163698a53c7fb3c91883e7f44331d22c34d45acfbce4eff71f2332fa`
    - torchaudio: `ce09a7b144b7982b46c8fe399cf5f91d43dda571e9d6ddba67e928567551f614`
-3. 用 `D:\App\WhisperJAV\uv.exe pip install --no-deps` 安装两个本地 wheel；
+3. 用 `D:\LrcPress\runtime\WhisperJAV\uv.exe pip install --no-deps` 安装两个本地 wheel；
 4. 从同目录的 `whisperjav-1.10.4-py3-none-any.whl` 安装 WhisperJAV 应用；
 5. 手动完成 cuBLAS 12 放置、启动器复制和最终验证。
 
 这不是官方安装器的正常收尾，所以 **Windows“已安装应用”中没有登记，也没有官方 Uninstall-WhisperJAV.exe**。
-要移除时删除 `D:\App\WhisperJAV`、`D:\LrcPress` 和快捷方式即可；模型缓存
+要移除时删除整个 `D:\LrcPress`（其中 `runtime\WhisperJAV` 是运行环境）和快捷方式即可；模型缓存
 （`%USERPROFILE%\.cache`）和设置（`%APPDATA%\WhisperJAV`）另行处理。
 以后如网络允许，可用官方安装器重新安装一次来恢复正常卸载/登记。
 
 FireRedVAD 语音检测模型（约 2.3MB，Fidelity 模式使用）在安装时因 Hugging Face 网络失败没有下载；
 默认 `balanced` 不需要它，首次使用 Fidelity 时 WhisperJAV 会再次尝试下载或给出替代方法。
-默认 ASR 模型也未预下载，第一次转写时自动下载。
+默认 `large-v2` 模型已下载并校验；FireRedVAD 仍然未下载。
 
 ## 批处理流水线
 

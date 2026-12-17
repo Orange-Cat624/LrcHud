@@ -161,7 +161,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 
 ## PC 端 WhisperJAV 流水线
 
-- 2026-12-17 在开发电脑安装了 WhisperJAV 1.10.4（`D:\App\WhisperJAV`），GPU 为 RTX 4060 Laptop 8GB，PyTorch 2.11.0+cu130；`whisperjav --check` 通过。
+- 2026-12-17 在开发电脑安装了 WhisperJAV 1.10.4（`D:\LrcPress\runtime\WhisperJAV`），GPU 为 RTX 4060 Laptop 8GB，PyTorch 2.11.0+cu130；`whisperjav --check` 通过。
 - 官方安装器因下载 PyTorch 时的 TLS 网络问题失败，之后用校验过 SHA-256 的阿里云 PyTorch 镜像 wheel 手动补齐；因此 Windows“已安装应用”没有登记也没有官方卸载程序，桌面/开始菜单快捷方式已手动建立。
 - Windows 桌面伴侣「LrcPress · 幕读字幕工坊」已于 2026-12-17 独立开源到 <https://github.com/Orange-Cat624/LrcPress>，本机源码在 `D:\LrcPress`；LrcHud 仓库不再包含桌面伴侣源码。
 - 批量流水线：递归找作品文件夹音频 → WhisperJAV 日语转写为 SRT → WhisperJAV 翻译 CLI 译成中文 → 转成同名 LRC。默认 `balanced`、`aggressive`、DeepSeek 翻译（需要 `DEEPSEEK_API_KEY`），可换 Ollama。
