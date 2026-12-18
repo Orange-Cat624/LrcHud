@@ -38,8 +38,8 @@
     <rect x="375" y="217" width="42" height="121" rx="21" fill="url(#purple)"/>
 
     <!-- Two orange cat ears above a purr waveform that fades out as sleep arrives -->
-    <path d="M170 225 C161 207 154 188 156 177 C157 168 167 166 175 173 C187 182 200 194 211 204 C198 208 183 216 170 225 Z" fill="url(#orange)"/>
-    <path d="M342 225 C351 207 358 188 356 177 C355 168 345 166 337 173 C325 182 312 194 301 204 C314 208 329 216 342 225 Z" fill="url(#orange)"/>
+    <path d="M170 225 C161 211 154 196 156 188 C157 181 167 179 175 184 C187 191 200 201 211 209 C198 212 183 218 170 225 Z" fill="url(#orange)"/>
+    <path d="M342 225 C351 211 358 196 356 188 C355 181 345 179 337 184 C325 191 312 201 301 209 C314 212 329 218 342 225 Z" fill="url(#orange)"/>
     <!-- a purr waveform that loses energy as the cat falls asleep -->
     <g fill="url(#orange)">
       <rect x="178" y="254" width="23" height="70" rx="11.5"/>
