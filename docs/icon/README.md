@@ -1,35 +1,29 @@
 # 应用图标源文件
 
-桌面图标使用用户提供的“橘猫听歌入睡”插画。0.10.4 起保留了原图，修正自适应图标的安全区和边角裁切；0.10.5 去掉了左耳罩下多出来的螺旋耳机线。
+当前选定（2026-12-18）：**呼噜波 · 余晖（Purr Wave / Afterglow）**，由用户从多轮图标概念中选定。紫色耳机 + 橙色圆润猫耳 + 由高到低、最后只剩一点的橙色呼噜波。耳罩不再有反光高光，只保留柔和的色调渐变。
 
-![原橘猫耳机图标 · 0.10.5 圆形遮罩预览](orange-cat-icon-safe-preview.png)
+![当前图标母版预览](purr-wave-afterglow.png)
 
-## 原始素材
+![实际前背景层合成的圆形与圆角方形预览](purr-wave-afterglow-adaptive-preview.png)
 
-- [`orange-cat-icon.svg`](orange-cat-icon.svg)：用户提供的圆角方形版本，1024 × 1024。
-- [`orange-cat-icon-square.svg`](orange-cat-icon-square.svg)：用户提供的满版方形版本，1024 × 1024。
+## 当前源文件
 
-这两份文件未改动，作为原图存档。
+- [`purr-wave-afterglow.svg`](purr-wave-afterglow.svg)：512 × 512 母版。圆角方形底，橘紫分工，耳机/猫耳/呼噜波；猫耳已在 2026-12-18 最终确认时进一步圆润化。
+- [`purr-wave-afterglow.png`](purr-wave-afterglow.png)：1024 × 1024 母版 PNG（透明圆角）。
+- [`purr-wave-afterglow-adaptive-preview.png`](purr-wave-afterglow-adaptive-preview.png)：实际生成的自适应前背景层按圆形 / 圆角方形遮罩合成的预览（1000 × 520）。
 
-## 安全区适配版
-
-- [`orange-cat-icon-safe.svg`](orange-cat-icon-safe.svg)：108 dp 画布的母版，包含满版奶油色渐变背景和修正后的插画。
-- [`orange-cat-icon-safe-foreground.svg`](orange-cat-icon-safe-foreground.svg)：透明背景的前景层，用作 Android 自适应图标前景。
-
-修正内容：
-
-- 原图前景按 84 dp 摆进 108 dp 图层，超出 Android 自适应图标中央直径 66 dp（半径 33 dp）的安全圆，圆形或超椭圆遮罩会裁掉边角。
-- 0.10.4 把原图主体以 `(512, 512)` 为中心等比缩为 66 dp 并居中；0.10.5 去掉左耳罩下卷成螺旋的耳机线后，将主体放大到 69 dp，仍完整位于安全圆内。
-- 原图左上角的 Zzz、右上角的音符和左耳罩下垂的螺旋线已移除：前两者完全位于安全圆之外，后者是看起来多余的悬浮线条。橘猫、青绿色耳机、暖色渐变背景、暖色光晕、同心唱片纹和五官保留。
-- 前景中所有可识别元素都在安全圆内：1080 px 前景渲染逐像素检查，最大 alpha 半径为 32.33 dp，小于安全半径 33 dp。背景由 `drawable/ic_launcher_background.xml` 的奶油色渐变铺满整个 108 dp 图层，启动器可以正常裁成各种形状。
-- 与原始 0.10.1 版相比，猫头等主体略小，这是让它完整落在 66 dp 安全圆内所必需的。
-
-0.10.3 曾短暂换成另一版《月夜听眠》几何橘猫图标，用户反馈后已撤回；当前桌面图标仍基于用户原来的橘猫耳机插画（0.10.5 精简版）。
+颜色角色：灰紫渐变只属于耳机（从 `#D0BEF9` 到 `#7C6AC2`）；杏橘渐变只属于猫耳与呼噜波（从 `#FFD7AA` 到 `#CE8254`）；背景为 `#2D2144 → #11101D` 的暮色渐变，带极轻的冷紫 / 暖杏环境色。**没有镜面高光、描边或装饰光斑。**
 
 ## 生成的 Android 资源
 
-- `app/src/main/res/drawable-*/ic_launcher_foreground.png`：自适应前景，108 dp 画布，`mdpi` 108 px、`hdpi` 162 px、`xhdpi` 216 px、`xxhdpi` 324 px、`xxxhdpi` 432 px。
-- `app/src/main/res/drawable/ic_launcher_background.xml`：奶油色线性渐变背景层（与 0.10.1 原版相同）。
-- `app/src/main/res/mipmap-*/ic_launcher.webp`、`ic_launcher_round.webp`：旧系统的兼容位图，`mdpi` 48 px、`hdpi` 72 px、`xhdpi` 96 px、`xxhdpi` 144 px、`xxxhdpi` 192 px。从修正版母版取中央 `viewBox="18 18 72 72"` 的 72 dp 区域，分别加圆角方形（圆角约边长 23%）和圆形透明蒙版后导出。
-- `app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml`：Android 8+ 的自适应图标定义。
-- 没有 `<monochrome>` 单色主题图层；系统主题图标不会为这枚彩色插画自动换色。
+- `app/src/main/res/drawable-*/ic_launcher_foreground.png`：透明自适应前景，108 dp 画布；`mdpi` 108 px、`hdpi` 162 px、`xhdpi` 216 px、`xxhdpi` 324 px、`xxxhdpi` 432 px。主体按 0.89 缩放后放入画布，1024 px 渲染逐像素检查最大 alpha 半径 **32.64 dp < 33 dp** 安全半径。
+- `app/src/main/res/drawable-nodpi/ic_launcher_background.png`：1024 × 1024、满版不透明背景，保留暮色渐变与极轻的冷紫 / 暖杏色温。取代原来的奶油色 `drawable/ic_launcher_background.xml`。
+- `app/src/main/res/drawable-*/ic_launcher_monochrome.png`：与前景同形的白色 alpha 单色层；五个密度分别为 108 / 162 / 216 / 324 / 432 px。
+- `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`、`ic_launcher_round.xml`：Android 8+ 自适应图标，已加入 `<monochrome>` 主题图标层。
+- `app/src/main/res/mipmap-*/ic_launcher.webp`、`ic_launcher_round.webp`：旧系统兼容位图；`mdpi` 48 px、`hdpi` 72 px、`xhdpi` 96 px、`xxhdpi` 144 px、`xxxhdpi` 192 px。方形版来自透明母版；圆形版叠加抗锯齿圆形蒙版。均带透明通道。
+
+## 历史：用户提供的原橘猫耳机插画
+
+以下文件保留为历史存档，**不再是当前桌面图标**：`orange-cat-icon.svg`（1024 圆角方形原图）、`orange-cat-icon-square.svg`（1024 满版原图）、`orange-cat-icon-safe.svg`、`orange-cat-icon-safe-foreground.svg`、`orange-cat-icon-safe-preview.png`。
+
+该版本 0.10.1 采用用户提供的“橘猫听歌入睡”插画，0.10.4–0.10.5 修正安全区并移除耳罩下螺旋耳机线；0.10.3 曾短暂换成另一版几何橘猫后被撤回。现在这枚新的「呼噜波 · 余晖」是用户重新选定并完成圆耳调整的版本。
