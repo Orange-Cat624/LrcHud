@@ -79,6 +79,10 @@
 
 [LrcPress · 幕读字幕工坊](https://github.com/Orange-Cat624/LrcPress) 是可选的 Windows 桌面字幕工具，可使用 WhisperJAV 进行本地日语听写、调用 DeepSeek 翻译为中文，并将 LRC 字幕放入作品文件夹。LrcPress 独立维护，不是使用幕读的必要条件；本仓库不包含它的源码或桌面依赖。
 
+## 支持项目
+
+幕读在 GitHub 免费开源发布。如果希望支持后续维护与开发，可通过 [爱发电](https://afdian.com/a/LrcHud) 自愿赞助。赞助不是使用或获取正式版的前提，也不包含付费专属内容。
+
 ## 反馈
 
 问题与建议请提交至 [GitHub Issues](https://github.com/Orange-Cat624/LrcHud/issues)。反馈兼容性问题时，可附上「兼容性检测」复制的脱敏报告。
