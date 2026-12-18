@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-18。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕；0.14.2 将开始跟随与悬浮字幕解耦，主界面改为文件信息置顶和居中滚动歌词；0.14.3 波形跟随播放状态律动，关闭实时同步时停驻在当前句；0.15.0 换用用户选定的「呼噜波 · 余晖」图标并发布，正式包已安装到手机；0.16.0 自动外观改为按系统时间变化的七段 24 小时色带（纯颜色，无角色插画），正式包已安装到手机；0.17.0 把自动色带延伸到界面，主界面底部换成悬浮导航 dock，「作品字幕夹」重做为书架式作品库；0.17.1 根据反馈让导航在三个顶层页面常驻并缩小 dock，移除封面上的菜单，把界面文案恢复为「听 / 作品 / 字幕」语义；0.17.2 把三个顶层页面合成一个 Activity 的动画 pager，按导航方向平滑过渡，并增加需明确长拖才触发的横向滑动切换；0.17.3 修复横拖不跟手，把内容改为按手指位移直接平移的三页胶片，保留 88dp 阈值与禁速度快划；0.18.0 重做悬浮字幕为四款深色雾面玻璃，扩到 16 色与 7 种字体，加入真实预览和可读性优先的 88%–97% 背景浓度；0.18.1 让连接测试在确认无误后清空读数并停止轮询；0.18.2 恢复测试进行时的实时「距上次位置更新」毫秒读数，并让主入口 singleTask 以复用任务；0.18.3 因该读数仍反复异常而彻底移除这一诊断行和专用字段，测试页其余功能与确认重置保留。0.19.0 重做六页使用教程，替换旧猫图案并同步当前功能说明。1.20.0 完成全面稳定性审查与修复、收口生成物、准备 GitHub Release 文案（待确认发布），并加入本地兼容性检测、多品牌权限兜底与窄屏适配。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕；0.14.2 将开始跟随与悬浮字幕解耦，主界面改为文件信息置顶和居中滚动歌词；0.14.3 波形跟随播放状态律动，关闭实时同步时停驻在当前句；0.15.0 换用用户选定的「呼噜波 · 余晖」图标并发布，正式包已安装到手机；0.16.0 自动外观改为按系统时间变化的七段 24 小时色带（纯颜色，无角色插画），正式包已安装到手机；0.17.0 把自动色带延伸到界面，主界面底部换成悬浮导航 dock，「作品字幕夹」重做为书架式作品库；0.17.1 根据反馈让导航在三个顶层页面常驻并缩小 dock，移除封面上的菜单，把界面文案恢复为「听 / 作品 / 字幕」语义；0.17.2 把三个顶层页面合成一个 Activity 的动画 pager，按导航方向平滑过渡，并增加需明确长拖才触发的横向滑动切换；0.17.3 修复横拖不跟手，把内容改为按手指位移直接平移的三页胶片，保留 88dp 阈值与禁速度快划；0.18.0 重做悬浮字幕为四款深色雾面玻璃，扩到 16 色与 7 种字体，加入真实预览和可读性优先的 88%–97% 背景浓度；0.18.1 让连接测试在确认无误后清空读数并停止轮询；0.18.2 恢复测试进行时的实时「距上次位置更新」毫秒读数，并让主入口 singleTask 以复用任务；0.18.3 因该读数仍反复异常而彻底移除这一诊断行和专用字段，测试页其余功能与确认重置保留。0.19.0 重做六页使用教程，替换旧猫图案并同步当前功能说明。1.20.0 已完成全面稳定性审查与修复、收口生成物并正式发布：加入本地兼容性检测、多品牌权限兜底与窄屏适配，最终将主界面猫的耳机改为 DLsite Sound 紫色。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：1.20.0（versionCode 36，稳定性与兼容性发布候选，待确认后发布）
+- 当前版本：1.20.0（versionCode 36，正式发布；GitHub Release <https://github.com/Orange-Cat624/LrcHud/releases/tag/v1.20.0>）
 - 开发工程路径：`D:\projects\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A）。2026-12-18 16:50 本机报告显示系统已为 Android 17（API 37，构建 PD2425E_A_17.2.13.2.W10，安全补丁 2026-11-01）；此前会话该机多为 Android 16 / OriginOS 6，以下历史记录保留当时环境
 - 目标播放器：DLsite Sound（本次诊断读取为 2.26.2 / versionCode 668；更早验证为 2.26.1），包名 `jp.co.eisys.dlsitesound`
@@ -212,7 +212,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 0.18.2 的最终构建：`testDebugUnitTest` **86 个通过**，`lintDebug` **0 error（38 warning / 9 hint）**，`assembleRelease` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.18.2-release.apk`，**17,616,542 bytes**，SHA-256 `7D2E483B6EADCDD755CD14C643DAD40F21DD83B99A1D67230858EDBEEBBBD883`。
 - 0.18.3 的最终构建：`testDebugUnitTest` **86 个通过**，`lintDebug` **0 error（38 warning / 9 hint）**，`assembleRelease` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.18.3-release.apk`，**17,600,158 bytes**，SHA-256 `B3A3ED623D866F52B06B6184B92500A29251703C68FBC7DD2F9456128AFD6CA6`。
 - 0.19.0 的最终构建：`testDebugUnitTest` **86 个通过**，`lintDebug` **0 error（38 warning / 8 hint）**，`assembleRelease` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.19.0-release.apk`，**17,632,926 bytes**，SHA-256 `626736B59D1B773A432AE8F9D0FAED2AB81C83BB5DA3219DB57F774C9729C021`。
-- 1.20.0 的最终构建（含兼容性升级，取代同日较早的稳定性本地候选）：`testDebugUnitTest` **97 个通过（11 个新增：预览接管3、工作库4、二进制原子写1、兼容报告3）**，`lintDebug` **0 error（37 warning / 9 hint）**，`assembleRelease` 与 `assembleDebug` 均成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式候选 `D:\LrcHud-keys\lrchud-1.20.0-release.apk`，**17,665,926 bytes**，SHA-256 `72B4E0721302B23ECCFE3ED791CD748E1EA29ECE7468FD691BA854910033C945`。旧正式 APK 归档到 `D:\LrcHud-keys\archive`，校验清单 `D:\LrcHud-keys\SHA256SUMS.txt`。
+- 1.20.0 的最终构建（含兼容性升级与最终紫色耳机配色，取代同日较早的本地候选）：`testDebugUnitTest` **97 个通过（11 个新增：预览接管3、工作库4、二进制原子写1、兼容报告3）**，`lintDebug` **0 error（37 warning / 9 hint）**，`assembleRelease` 与 `assembleDebug` 均成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式候选 `D:\LrcHud-keys\lrchud-1.20.0-release.apk`，**17,661,498 bytes**，SHA-256 `AFD69CE7D22131F6F5EFC2CA6A1050ED7F45A2ACB9ACF5A2E3A55A204E51ED07`。旧正式 APK 归档到 `D:\LrcHud-keys\archive`，校验清单 `D:\LrcHud-keys\SHA256SUMS.txt`。
 - 手机已从 debug 0.14.3 切换到正式签名的 0.15.0（versionCode 25，`pkgFlags` 无 `DEBUGGABLE`）。切换前用 `run-as` 把 `files` 与 `shared_prefs` 备份到 `D:\Android\icon-work\lrchud-0.14.3-phone-data-backup.tar`（SHA-256 `A5293F2077A2EF6370EAC467A60390F0768B8B3334B43FC6CE22704CACE2C7D4`）；因为 `uninstall -k` 后仍不能跨签名安装，使用同一把正式密钥签了一个临时可调试包，经 `run-as` 写回备份，再覆盖安装回官方非调试 APK。恢复后作品库仍有 3 个作品，主题、教程状态、悬浮窗设置和封面回来；已补授悬浮窗、`POST_NOTIFICATIONS`，并确认通知使用权监听仍在。系统应用信息页显示新图标和版本 0.15.0；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
@@ -319,7 +319,14 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 测试机在晚些时候实际报告 **Android 17 (API 37)**（构建 PD2425E_A_17.2.13.2.W10，安全补丁2026-11-01），DLsite Sound 2.26.2 (668)，屏幕360×800dp，密度560，字体1.00×，arm64-v8a。1.20.0修复版成功覆盖安装后启动、原活动作品/主题、Works/Settings、新诊断页正常；兼容页实际显示上述真实值、复制按钮成功出现确认消息，无 FATAL/ANR。此结果增强 Android17 兼容证据，但不能代表其它ROM。
 - 单机压力测试：临时 `wm size 1120x2520` + 字体1.30，使窗口约320×720dp；主页仍可用但顶栏 More「···」被挤成竖排三个点。改为 `LocalWindowInfo.containerSize` + `LocalDensity` 判断宽度<380dp时隐藏装饰性 ""LrcHud"" 副品牌，More单行；重建安装后用同一模拟配置复测，顶栏恢复水平「···」，主导航/主内容/底部dock完整。随后 `wm size reset` 与字体1.0恢复，真实显示1260×2800/560dpi/1.0。诊断页在320dp/1.3×下仍可滚动且文字可读。未在第二台真机或独立模拟器验证其他Android版本/OEM。
 - 文档：新增 `docs/compatibility.md`，列实测设备/分档（Android17实测、原生Android13–16较有希望、国产定制需专项、Android11–12有兼容路径、Android8–10不推荐、<8不支持、iOS/鸿蒙NEXT不支持）、风险及验证步骤。明确 iOS 需独立重写且系统不允许等价的后台歌词悬浮，不能安装此APK。
-- 最终重建验证：97 JVM tests pass/0fail，lint0error37warn9hint；release/debug均成功，签名不变；最终APK 17,665,926 bytes，SHA-256 `72B4E0721302B23ECCFE3ED791CD748E1EA29ECE7468FD691BA854910033C945`。候选已归档替换旧同版本候选，仍未推送/未GitHub发布。
+- 最终重建验证：97 JVM tests pass/0fail，lint0error37warn9hint；release/debug均成功，签名不变；最终APK 17,661,498 bytes，SHA-256 `AFD69CE7D22131F6F5EFC2CA6A1050ED7F45A2ACB9ACF5A2E3A55A204E51ED07`。最终APK与校验清单已随 GitHub Release v1.20.0 上传。
+
+### 发布前最终视觉调整：耳机改为 DLsite Sound 紫（1.20.0）
+
+- 用户确认发布日期前补充要求：把主界面品牌橘猫戴的青绿色耳机换成 DLsite Sound 的紫色，才算完成。该猫是 `drawable-nodpi/ic_brand_cat_large.png`（空/等待态中心，1024×1024）和 `ic_brand_cat.webp`（顶栏，192×192）；桌面/自适应图标本来是已选「呼噜波·余晖」紫色耳机，不改。
+- 从真机已安装 DLsite Sound 2.26.2 (668) base.apk 提取 launcher 图标采样：深紫背景 y方向平均约 `#3F2161`→`#221843`，色相约268°。使用 Pillow 对两资源中 HSV 色相0.38–0.62、s≥0.10且G>R的像素重着色为目标色相268°、S按原×0.62/0.706（上限0.72）、V×0.78；不触碰橘色/棕色/米色与透明通道。大图44,724像素、小图1,758个映射；之后强青绿残留0，紫色像素44,664/1,740；小图alpha字节完全一致。保存为大图RGB PNG（111,717 bytes）与无损RGBA WebP（25,778 bytes）。
+- 真机安装最终候选并重启，截图确认顶栏小图标与中心等待态橘猫均为明显DLsite紫，与暖橘猫脸/米色背景对比清楚，无青绿残留；同一资源在多个状态复用。图标证据见 `docs/icon/README.md` 最后新增节；旧图在git历史与archive备份zip中。
+- 最终重建：`testDebugUnitTest` **97通过/0失败**，`lintDebug` **0 error / 37 warning / 9 hint**，`assembleRelease`成功，签名验证通过（证书SHA-256 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`）。最终 APK **17,661,498 bytes**，SHA-256 `AFD69CE7D22131F6F5EFC2CA6A1050ED7F45A2ACB9ACF5A2E3A55A204E51ED07`。
 
 ## 已知限制与下一步
 
@@ -327,7 +334,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 
 - 长时间运行稳定性，尤其是进程被系统终止后的恢复；
 - 分屏、自由窗口和复杂多窗口场景；
-- GitHub Release 发布（1.20.0 候选、校验并安装到手机，GitHub 文案已写入 `docs/releases/1.20.0.md`，尚未推送或创建 Release，等待用户确认）；
+- GitHub Release 已发布 v1.20.0：<https://github.com/Orange-Cat624/LrcHud/releases/tag/v1.20.0>；正文 `docs/releases/1.20.0.md`，资产 `lrchud-1.20.0-release.apk` 与 `SHA256SUMS.txt`；
 - 0.15.0 已提供 `<monochrome>` 图层；尚未在多个第三方桌面逐一验证 Android 13+ 系统主题图标的取色效果。
 - 歌词平滑滚动的 debug 预览已验证；真实 DLsite Sound 播放会话下还需重新体验一次，尤其是连续短句、暂停/继续、拖动进度和倍速变化。
 - 作品字幕夹的初始章节匹配、手动绑定/恢复已验证；0.13.1 已修复并真机验证该页的悬浮窗拖动、缩放。尚未在 DLsite Sound 中实际切到下一章看自动切换。作品库当前添加了 3 部真实作品（原有 1 部 12 个 LRC；测试时新增 1 部 VTT-only 7 个字幕、1 部 TXT-as-WebVTT 3 个字幕），其余含字幕作品需要从界面继续添加；尚未逐部验证特殊命名。
@@ -335,7 +342,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 下一步建议：
 
 1. 在真实 DLsite Sound 播放中回归一次 0.18.3 的主界面、实时同步和悬浮字幕，确认自动色带和紧凑 dock 不会遮挡歌词 / 控件，并确认真实字幕页面上的纵向滚动 / 横滑手势互不冲突；目前是在空状态页和作品库验证的新 UI，播放中的主界面、当前作品摘要卡的当前曲目 / 匹配态还需要真实播放回归；
-2. 获用户确认后正式发布：提交并推送 main、创建并推送 tag v1.20.0、上传 `lrchud-1.20.0-release.apk` 与 `SHA256SUMS.txt`，使用 `docs/releases/1.20.0.md` 作为 GitHub Release 正文；
+2. 正式发布 v1.20.0 已完成：main 与 tag v1.20.0 已推送，GitHub Release 已创建并上传 APK / SHA256SUMS；后续仅需关注反馈与下一版本；
 3. 在真实播放中用“下一首”确认作品切章后自动切换，并继续添加、校验其余作品；
 4. 继续处理进程恢复、分屏等已知限制。
 
