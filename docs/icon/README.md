@@ -1,6 +1,6 @@
 # 应用图标源文件
 
-当前选定（2026-12-18）：**呼噜波 · 余晖（Purr Wave / Afterglow）**，由用户从多轮图标概念中选定。紫色耳机 + 橙色圆润短猫耳 + 由高到低、最后只剩一点的橙色呼噜波。耳罩不再有反光高光，只保留柔和的色调渐变。最终猫耳先圆化耳尖，再压短耳长（保留耳根宽度），避免看起来像细长的尖角。
+当前选定（2026-12-18）：**呼噜波 · 余晖（Purr Wave / Afterglow）**，由用户从多轮图标概念中选定。紫色耳机 + 橙色圆润短猫耳 + 由高到低、最后只剩一点的橙色呼噜波。耳罩不再有反光高光，只保留柔和的色调渐变。最终猫耳先圆化耳尖，再把耳高从原始约 56 px 压到约 36 px（保留约 55 px 耳根宽度），去掉细长三角形的侧腰感。
 
 ![当前图标母版预览](purr-wave-afterglow.png)
 
@@ -8,7 +8,7 @@
 
 ## 当前源文件
 
-- [`purr-wave-afterglow.svg`](purr-wave-afterglow.svg)：512 × 512 母版。圆角方形底，橘紫分工，耳机/猫耳/呼噜波；猫耳已在 2026-12-18 最终确认时圆化耳尖并缩短耳长。
+- [`purr-wave-afterglow.svg`](purr-wave-afterglow.svg)：512 × 512 母版。圆角方形底，橘紫分工，耳机/猫耳/呼噜波；猫耳已在 2026-12-18 最终确认时圆化耳尖，并把耳高压到约 36 px。
 - [`purr-wave-afterglow.png`](purr-wave-afterglow.png)：1024 × 1024 母版 PNG（透明圆角）。
 - [`purr-wave-afterglow-adaptive-preview.png`](purr-wave-afterglow-adaptive-preview.png)：实际生成的自适应前背景层按圆形 / 圆角方形遮罩合成的预览（1000 × 520）。
 
