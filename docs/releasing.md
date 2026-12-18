@@ -62,6 +62,20 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.14.3-release.apk`（同目录还保留着 0.14.2、0.14.1、0.14.0、0.13.2、0.13.1、0.13.0、0.12.0、0.11.0、0.10.5、0.10.4、0.10.2、0.10.1、0.10.0 和 0.9.0 的正式包）
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.15.0-release.apk`（SHA-256 `F715A1ADFF52A6F169594B61ED994FEE85B59A04ACBBCDC7AF8F3B20ED12021D`；同目录保留到 0.14.3 为止的正式包）
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机仍安装 debug 0.14.3；正式签名包已构建，尚未替换安装。
+- 当前手机已安装正式 0.15.0（versionCode 25），此前为 debug 0.14.3。
+
+## 从 debug 切到正式版时保留数据（0.15.0 已用）
+
+直接 `adb install -r` 正式版会因签名不同被拒绝；`pm uninstall -k` 保留数据后也仍报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。先切到官方正式包后，本次通过同签名的临时可调试包恢复了数据，步骤：
+
+1. debug 版仍在时，用 `adb exec-out run-as io.github.orangecat624.lrchud tar -cf - files shared_prefs > lrchud-phone-data-backup.tar` 把数据备份到本地；
+2. 彻底卸载 debug 版，安装官方正式 APK（此时按系统预期是全新数据）；确认系统应用信息显示正式签名版本；
+3. **临时的恢复步骤**：在 release 构建类型加 `isDebuggable = true`，用**同一把正式发布密钥**构建同 versionCode 的过渡包，`adb install -r -d` 覆盖官方包；
+4. `adb push` 备份到 `/data/local/tmp/`，用 `adb shell run-as <包名> tar -xf <备份>` 写回应用私有目录；
+5. 去掉 `isDebuggable` 后重建（或使用已留存的官方正式 APK），`adb install -r -d` 覆盖回**非调试包**；数据随同签名更新保留；
+6. 重新设置：`adb shell appops set io.github.orangecat624.lrchud SYSTEM_ALERT_WINDOW allow`、`adb shell pm grant io.github.orangecat624.lrchud android.permission.POST_NOTIFICATIONS`；通知使用权监听在重装后仍在，可用 `adb shell settings get secure enabled_notification_listeners` 确认；
+7. 验证：`dumpsys package` 显示 versionName 0.15.0、versionCode 25、`pkgFlags` 不含 `DEBUGGABLE`；作品页仍显示已恢复的 3 个作品。
+
+备份：`D:\Android\icon-work\lrchud-0.14.3-phone-data-backup.tar`（SHA-256 `A5293F2077A2EF6370EAC467A60390F0768B8B3334B43FC6CE22704CACE2C7D4`）。此备份和临时调试过渡包不放进仓库。
