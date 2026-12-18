@@ -19,8 +19,8 @@ android {
     applicationId = "io.github.orangecat624.lrchud"
     minSdk = 26
     targetSdk = 36
-    versionCode = 33
-    versionName = "0.18.2"
+    versionCode = 34
+    versionName = "0.18.3"
   }
 
   signingConfigs {

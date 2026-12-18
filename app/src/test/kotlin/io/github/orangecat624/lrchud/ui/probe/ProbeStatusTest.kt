@@ -15,8 +15,6 @@ class ProbeStatusTest {
         hasDlsiteSession = true,
         playbackState = state,
         rawPositionMs = 15_575L,
-        sampledElapsedMs = 9_000_000L,
-        lastPositionUpdateElapsedMs = 1_000L,
     )
 
     @Test

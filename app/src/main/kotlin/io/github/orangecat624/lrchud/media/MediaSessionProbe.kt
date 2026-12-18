@@ -29,8 +29,6 @@ data class MediaSessionProbeState(
     val durationMs: Long? = null,
     val speed: Float? = null,
     val actions: Long = 0L,
-    val lastPositionUpdateElapsedMs: Long? = null,
-    val sampledElapsedMs: Long = 0L,
     val error: String? = null,
     val title: String? = null,
     val artist: String? = null,
@@ -43,13 +41,12 @@ fun hasNotificationAccess(context: Context): Boolean =
 fun readMediaSessionProbe(context: Context): MediaSessionProbeState {
     val now = SystemClock.elapsedRealtime()
     if (!hasNotificationAccess(context)) {
-        return MediaSessionProbeState(notificationAccessGranted = false, sampledElapsedMs = now)
+        return MediaSessionProbeState(notificationAccessGranted = false)
     }
 
     val manager = context.getSystemService(MediaSessionManager::class.java)
         ?: return MediaSessionProbeState(
             notificationAccessGranted = true,
-            sampledElapsedMs = now,
             error = "系统没有提供 MediaSessionManager",
         )
     val listener = ComponentName(context, LrcNotificationListener::class.java)
@@ -59,13 +56,11 @@ fun readMediaSessionProbe(context: Context): MediaSessionProbeState {
     } catch (e: SecurityException) {
         return MediaSessionProbeState(
             notificationAccessGranted = true,
-            sampledElapsedMs = now,
             error = "系统拒绝了媒体会话读取权限",
         )
     } catch (e: RuntimeException) {
         return MediaSessionProbeState(
             notificationAccessGranted = true,
-            sampledElapsedMs = now,
             error = "读取媒体会话失败：${e.javaClass.simpleName}",
         )
     }
@@ -118,8 +113,6 @@ fun readMediaSessionProbe(context: Context): MediaSessionProbeState {
         durationMs = duration,
         speed = speed,
         actions = state?.actions ?: 0L,
-        lastPositionUpdateElapsedMs = if (rawPosition != null) state.lastPositionUpdateTime else null,
-        sampledElapsedMs = now,
         title = title,
         artist = artist,
         album = album,

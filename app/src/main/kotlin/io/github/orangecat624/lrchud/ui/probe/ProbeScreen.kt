@@ -255,14 +255,6 @@ private fun DlsiteSessionCard(
                         "支持调整倍速",
                         supportsAction(state.actions, PlaybackState.ACTION_SET_PLAYBACK_SPEED),
                     )
-                    val lastUpdate = state.lastPositionUpdateElapsedMs
-                    val elapsed = lastUpdate?.let {
-                        (state.sampledElapsedMs - it).coerceAtLeast(0L)
-                    }
-                    InfoRow(
-                        "距上次位置更新",
-                        elapsed?.let { "$it ms" } ?: "—",
-                    )
                 }
             }
 
