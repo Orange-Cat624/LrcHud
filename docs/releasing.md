@@ -62,9 +62,9 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.18.3-release.apk`（**17,600,158 bytes**，SHA-256 `B3A3ED623D866F52B06B6184B92500A29251703C68FBC7DD2F9456128AFD6CA6`）；同目录保留 0.18.2、0.18.1、0.18.0、0.17.3、0.17.2、0.17.1、0.17.0、0.16.0、0.15.0 等历史正式包
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.19.0-release.apk`（**17,632,926 bytes**，SHA-256 `626736B59D1B773A432AE8F9D0FAED2AB81C83BB5DA3219DB57F774C9729C021`）；同目录保留 0.18.3、0.18.2、0.18.1、0.18.0、0.17.3、0.17.2、0.17.1、0.17.0、0.16.0、0.15.0 等历史正式包
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机已安装正式 0.18.3（versionCode 34，同签名覆盖安装，数据保留）。悬浮字幕仍为 0.18.0 的深色雾面玻璃、16 色与 7 种字体，见 [overlay.md](overlay.md)；0.18.1–0.18.3 修正连接测试的确认/重置、移除异常的更新年龄诊断，并让主入口复用任务，见 [status.md](status.md)。应用体积因内嵌 OFL 霞鹜文楷约 17.6 MB。
+- 当前手机已安装正式 0.19.0（versionCode 35，同签名覆盖安装，数据保留）。悬浮字幕仍为 0.18.0 的深色雾面玻璃、16 色与 7 种字体，见 [overlay.md](overlay.md)；0.19.0 重做六页使用教程并更新功能说明；0.18.1–0.18.3 修正连接测试的确认/重置、移除异常的更新年龄诊断，并让主入口复用任务，见 [status.md](status.md)。应用体积因内嵌 OFL 霞鹜文楷约 17.6 MB。
 
 ## 从 debug 切到正式版时保留数据（0.15.0 已用）
 
