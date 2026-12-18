@@ -35,10 +35,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.orangecat624.lrchud.media.MediaSessionProbeState
 import io.github.orangecat624.lrchud.media.readMediaSessionProbe
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,15 +53,18 @@ fun ProbeScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var probeState by remember { mutableStateOf(MediaSessionProbeState()) }
     var polling by remember { mutableStateOf(true) }
     var completed by remember { mutableStateOf(false) }
 
     LaunchedEffect(polling) {
         if (!polling) return@LaunchedEffect
-        while (isActive) {
-            probeState = readMediaSessionProbe(context)
-            delay(PROBE_INTERVAL_MS)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                probeState = withContext(Dispatchers.IO) { readMediaSessionProbe(context) }
+                delay(PROBE_INTERVAL_MS)
+            }
         }
     }
 
@@ -101,7 +109,9 @@ fun ProbeScreen(
                 NotificationAccessCard(
                     state = probeState,
                     onOpenSettings = {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }
                     },
                 )
                 DlsiteSessionCard(

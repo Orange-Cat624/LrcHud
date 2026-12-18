@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -38,8 +39,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.orangecat624.lrchud.media.readMediaSessionProbe
 import io.github.orangecat624.lrchud.overlay.OverlayService
+import io.github.orangecat624.lrchud.ui.navigation.LocalLrcPageActive
 import io.github.orangecat624.lrchud.works.Work
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
 import io.github.orangecat624.lrchud.works.WorkScanException
@@ -47,6 +52,7 @@ import io.github.orangecat624.lrchud.works.WorkSubtitle
 import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
 import io.github.orangecat624.lrchud.works.scanWorkFolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -63,16 +69,18 @@ private const val MAX_COVER_BYTES = 8 * 1024 * 1024
 fun WorksScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val pageActive = LocalLrcPageActive.current
     var works by remember { mutableStateOf<List<Work>>(emptyList()) }
     var activeWorkId by remember { mutableStateOf<String?>(null) }
     var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
     var currentTrackTitle by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var renameWorkId by remember { mutableStateOf<String?>(null) }
-    var coverWorkId by remember { mutableStateOf<String?>(null) }
-    var deleteWorkId by remember { mutableStateOf<String?>(null) }
-    var manualBindWorkId by remember { mutableStateOf<String?>(null) }
+    var renameWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var coverWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleteWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var manualBindWorkId by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun sortedWorks(context: Context): List<Work> =
         WorkLibraryStore.loadAll(context).sortedBy { it.name.lowercase(Locale.ROOT) }
@@ -86,15 +94,18 @@ fun WorksScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        val loaded = withContext(Dispatchers.IO) { sortedWorks(context) }
-        works = loaded
-        activeWorkId = WorkLibraryStore.activeWorkId(context)
-        while (isActive) {
-            val probe = runCatching { withContext(Dispatchers.IO) { readMediaSessionProbe(context) } }.getOrNull()
-            currentTrackTitle = probe?.title?.takeIf { it.isNotBlank() }
-            serviceRunning = OverlayService.isRunning
-            delay(1_000)
+    LaunchedEffect(pageActive) {
+        if (!pageActive) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val loaded = withContext(Dispatchers.IO) { sortedWorks(context) }
+            works = loaded
+            activeWorkId = WorkLibraryStore.activeWorkId(context)
+            while (isActive) {
+                val probe = runCatching { withContext(Dispatchers.IO) { readMediaSessionProbe(context) } }.getOrNull()
+                currentTrackTitle = probe?.title?.takeIf { it.isNotBlank() }
+                serviceRunning = OverlayService.isRunning
+                delay(1_000)
+            }
         }
     }
 
@@ -128,7 +139,9 @@ fun WorksScreen(onBack: () -> Unit) {
                 busy = true
                 message = "正在扫描字幕文件夹…"
                 try {
-                    val scanned = withContext(Dispatchers.IO) { scanWorkFolder(context, uri) }
+                    val scanned = withContext(Dispatchers.IO) {
+                        scanWorkFolder(context, uri) { !scope.isActive }
+                    }
                     val work = Work(
                         id = UUID.randomUUID().toString(),
                         name = scanned.name,
@@ -144,6 +157,8 @@ fun WorksScreen(onBack: () -> Unit) {
                             append("，跳过 ${scanned.skippedSubtitleCount} 个无法解析的字幕文件")
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: WorkScanException) {
                     message = e.message ?: "无法读取这个文件夹"
                 } catch (e: Exception) {
@@ -165,25 +180,30 @@ fun WorksScreen(onBack: () -> Unit) {
                 busy = true
                 try {
                     val bytes = withContext(Dispatchers.IO) { readBytesLimited(context, uri, MAX_COVER_BYTES) }
-                    val oldCover = withContext(Dispatchers.IO) {
-                        WorkLibraryStore.loadAll(context).firstOrNull { it.id == targetId }?.coverFile
-                    }
                     val coverFile = withContext(Dispatchers.IO) {
                         WorkLibraryStore.saveCover(context, targetId, bytes)
                     }
-                    val current = withContext(Dispatchers.IO) {
-                        WorkLibraryStore.loadAll(context).firstOrNull { it.id == targetId }
-                    }
-                    if (current != null) {
-                        withContext(Dispatchers.IO) {
-                            WorkLibraryStore.upsert(context, current.copy(coverFile = coverFile))
-                            if (oldCover != null && oldCover != coverFile) {
-                                WorkLibraryStore.deleteCover(context, oldCover)
-                            }
+                    val applied = withContext(Dispatchers.IO) {
+                        val replacement = WorkLibraryStore.replaceCover(context, targetId, coverFile)
+                        if (replacement.applied &&
+                            replacement.previousCover != null &&
+                            replacement.previousCover != coverFile
+                        ) {
+                            WorkLibraryStore.deleteCover(context, replacement.previousCover)
                         }
-                        message = "封面已更新。"
+                        replacement
                     }
-                    reloadWorks()
+                    if (applied.applied) {
+                        reloadWorks()
+                        message = "封面已更新。"
+                    } else {
+                        withContext(Dispatchers.IO) {
+                            WorkLibraryStore.deleteCover(context, coverFile)
+                        }
+                        message = "这部作品已不存在，未更新封面。"
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     message = "更换封面失败：${e.message ?: e.javaClass.simpleName}"
                 } finally {
@@ -211,7 +231,12 @@ fun WorksScreen(onBack: () -> Unit) {
                 message = "正在重新扫描「${work.name.take(24)}」…"
                 try {
                     val scanned = withContext(Dispatchers.IO) {
-                        scanWorkFolder(context, Uri.parse(folderUri))
+                        scanWorkFolder(context, Uri.parse(folderUri)) { !scope.isActive }
+                    }
+                    if (scanned.skippedSubtitleCount > 0) {
+                        throw WorkScanException(
+                            "有 ${scanned.skippedSubtitleCount} 个字幕这次无法读取，已保留原有字幕和手动匹配，请稍后重试",
+                        )
                     }
                     withContext(Dispatchers.IO) {
                         WorkLibraryStore.updateSubtitles(context, work.id, scanned.subtitles)
@@ -229,6 +254,8 @@ fun WorksScreen(onBack: () -> Unit) {
                             append("，跳过 ${scanned.skippedSubtitleCount} 个无法读取的文件")
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: WorkScanException) {
                     message = e.message ?: "无法重新扫描这个文件夹"
                 } catch (e: Exception) {
@@ -261,6 +288,10 @@ fun WorksScreen(onBack: () -> Unit) {
                     }
                     reloadWorks()
                     message = "已恢复这首曲目的自动匹配。"
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message = "恢复自动匹配失败：${e.message ?: e.javaClass.simpleName}"
                 } finally {
                     busy = false
                 }
@@ -298,16 +329,19 @@ fun WorksScreen(onBack: () -> Unit) {
                 scope.launch {
                     busy = true
                     try {
-                        val current = withContext(Dispatchers.IO) {
-                            WorkLibraryStore.loadAll(context).firstOrNull { it.id == renameWork.id }
+                        val renamed = withContext(Dispatchers.IO) {
+                            WorkLibraryStore.rename(context, renameWork.id, newName)
                         }
-                        if (current != null) {
-                            withContext(Dispatchers.IO) {
-                                WorkLibraryStore.upsert(context, current.copy(name = newName))
-                            }
+                        if (renamed) {
                             reloadWorks()
                             message = "作品名称已更新。"
+                        } else {
+                            message = "这部作品已不存在，未改名。"
                         }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = "作品改名失败：${e.message ?: e.javaClass.simpleName}"
                     } finally {
                         busy = false
                         renameWorkId = null
@@ -340,6 +374,10 @@ fun WorksScreen(onBack: () -> Unit) {
                                 withContext(Dispatchers.IO) { WorkLibraryStore.delete(context, deleteWork.id) }
                                 reloadWorks()
                                 message = "已删除作品字幕夹；原始文件夹未改动。"
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                message = "删除作品失败：${e.message ?: e.javaClass.simpleName}"
                             } finally {
                                 busy = false
                                 deleteWorkId = null
@@ -381,6 +419,10 @@ fun WorksScreen(onBack: () -> Unit) {
                         }
                         reloadWorks()
                         message = "已记住这首曲目的手动匹配：${subtitle.fileName}"
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        message = "保存手动匹配失败：${e.message ?: e.javaClass.simpleName}"
                     } finally {
                         busy = false
                         manualBindWorkId = null
@@ -393,7 +435,7 @@ fun WorksScreen(onBack: () -> Unit) {
 
 @Composable
 private fun RenameWorkDialog(work: Work, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var name by remember(work.id) { mutableStateOf(work.name) }
+    var name by rememberSaveable(work.id) { mutableStateOf(work.name) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("作品名称") },

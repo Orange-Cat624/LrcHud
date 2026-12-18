@@ -62,9 +62,9 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.19.0-release.apk`（**17,632,926 bytes**，SHA-256 `626736B59D1B773A432AE8F9D0FAED2AB81C83BB5DA3219DB57F774C9729C021`）；同目录保留 0.18.3、0.18.2、0.18.1、0.18.0、0.17.3、0.17.2、0.17.1、0.17.0、0.16.0、0.15.0 等历史正式包
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-1.20.0-release.apk`（**17,649,446 bytes**，SHA-256 `4A47B753CB2E6B1CCDCB883BA70AD8332EB7B7564569EFAB9554C5B4E25773D9`，待确认发布）。26个历史正式 APK（0.9.0 至0.19.0）已整理到 `D:\LrcHud-keys\archive`，根目录只保留最新候选与签名材料；`D:\LrcHud-keys\SHA256SUMS.txt` 覆盖27个APK。历史图标稿归档为 `D:\LrcHud-keys\archive\design-history\icon-concepts-2026-12-18.zip`。
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机已安装正式 0.19.0（versionCode 35，同签名覆盖安装，数据保留）。悬浮字幕仍为 0.18.0 的深色雾面玻璃、16 色与 7 种字体，见 [overlay.md](overlay.md)；0.19.0 重做六页使用教程并更新功能说明；0.18.1–0.18.3 修正连接测试的确认/重置、移除异常的更新年龄诊断，并让主入口复用任务，见 [status.md](status.md)。应用体积因内嵌 OFL 霞鹜文楷约 17.6 MB。
+- 当前手机已安装本地验证候选 1.20.0（versionCode 36，尚未正式发布，同签名覆盖安装，数据保留）。悬浮字幕仍为 0.18.0 的深色雾面玻璃、16 色与 7 种字体，见 [overlay.md](overlay.md)；0.19.0 重做六页使用教程并更新功能说明，1.20.0 完成稳定性修复和产物整理并准备 GitHub 文案（待确认发布）；0.18.1–0.18.3 修正连接测试的确认/重置、移除异常的更新年龄诊断，并让主入口复用任务，见 [status.md](status.md)。应用体积因内嵌 OFL 霞鹜文楷约 17.6 MB。
 
 ## 从 debug 切到正式版时保留数据（0.15.0 已用）
 

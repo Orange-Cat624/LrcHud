@@ -41,9 +41,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.orangecat624.lrchud.media.hasNotificationAccess
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 private data class PermissionStatus(
     val overlay: Boolean,
@@ -59,6 +64,7 @@ fun PermissionsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var status by remember { mutableStateOf(readPermissionStatus(context)) }
     var notificationRequestAttempted by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -69,9 +75,11 @@ fun PermissionsScreen(
     }
 
     LaunchedEffect(Unit) {
-        while (isActive) {
-            delay(1_000)
-            status = readPermissionStatus(context)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                delay(1_000)
+                status = withContext(Dispatchers.IO) { readPermissionStatus(context) }
+            }
         }
     }
 

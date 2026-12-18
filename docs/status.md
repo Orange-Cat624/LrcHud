@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-18。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕；0.14.2 将开始跟随与悬浮字幕解耦，主界面改为文件信息置顶和居中滚动歌词；0.14.3 波形跟随播放状态律动，关闭实时同步时停驻在当前句；0.15.0 换用用户选定的「呼噜波 · 余晖」图标并发布，正式包已安装到手机；0.16.0 自动外观改为按系统时间变化的七段 24 小时色带（纯颜色，无角色插画），正式包已安装到手机；0.17.0 把自动色带延伸到界面，主界面底部换成悬浮导航 dock，「作品字幕夹」重做为书架式作品库；0.17.1 根据反馈让导航在三个顶层页面常驻并缩小 dock，移除封面上的菜单，把界面文案恢复为「听 / 作品 / 字幕」语义；0.17.2 把三个顶层页面合成一个 Activity 的动画 pager，按导航方向平滑过渡，并增加需明确长拖才触发的横向滑动切换；0.17.3 修复横拖不跟手，把内容改为按手指位移直接平移的三页胶片，保留 88dp 阈值与禁速度快划；0.18.0 重做悬浮字幕为四款深色雾面玻璃，扩到 16 色与 7 种字体，加入真实预览和可读性优先的 88%–97% 背景浓度；0.18.1 让连接测试在确认无误后清空读数并停止轮询；0.18.2 恢复测试进行时的实时「距上次位置更新」毫秒读数，并让主入口 singleTask 以复用任务；0.18.3 因该读数仍反复异常而彻底移除这一诊断行和专用字段，测试页其余功能与确认重置保留。0.19.0 重做六页使用教程，替换旧猫图案并同步当前功能说明。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕；0.14.2 将开始跟随与悬浮字幕解耦，主界面改为文件信息置顶和居中滚动歌词；0.14.3 波形跟随播放状态律动，关闭实时同步时停驻在当前句；0.15.0 换用用户选定的「呼噜波 · 余晖」图标并发布，正式包已安装到手机；0.16.0 自动外观改为按系统时间变化的七段 24 小时色带（纯颜色，无角色插画），正式包已安装到手机；0.17.0 把自动色带延伸到界面，主界面底部换成悬浮导航 dock，「作品字幕夹」重做为书架式作品库；0.17.1 根据反馈让导航在三个顶层页面常驻并缩小 dock，移除封面上的菜单，把界面文案恢复为「听 / 作品 / 字幕」语义；0.17.2 把三个顶层页面合成一个 Activity 的动画 pager，按导航方向平滑过渡，并增加需明确长拖才触发的横向滑动切换；0.17.3 修复横拖不跟手，把内容改为按手指位移直接平移的三页胶片，保留 88dp 阈值与禁速度快划；0.18.0 重做悬浮字幕为四款深色雾面玻璃，扩到 16 色与 7 种字体，加入真实预览和可读性优先的 88%–97% 背景浓度；0.18.1 让连接测试在确认无误后清空读数并停止轮询；0.18.2 恢复测试进行时的实时「距上次位置更新」毫秒读数，并让主入口 singleTask 以复用任务；0.18.3 因该读数仍反复异常而彻底移除这一诊断行和专用字段，测试页其余功能与确认重置保留。0.19.0 重做六页使用教程，替换旧猫图案并同步当前功能说明。1.20.0 完成全面稳定性审查与修复、收口生成物，并准备 GitHub Release 文案（待确认发布）。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：0.19.0（versionCode 35）
+- 当前版本：1.20.0（versionCode 36，稳定性发布候选，待确认后发布）
 - 开发工程路径：`D:\projects\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A），Android 16，OriginOS 6
 - 目标播放器：DLsite Sound 2.26.1，包名 `jp.co.eisys.dlsitesound`
@@ -212,6 +212,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 0.18.2 的最终构建：`testDebugUnitTest` **86 个通过**，`lintDebug` **0 error（38 warning / 9 hint）**，`assembleRelease` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.18.2-release.apk`，**17,616,542 bytes**，SHA-256 `7D2E483B6EADCDD755CD14C643DAD40F21DD83B99A1D67230858EDBEEBBBD883`。
 - 0.18.3 的最终构建：`testDebugUnitTest` **86 个通过**，`lintDebug` **0 error（38 warning / 9 hint）**，`assembleRelease` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.18.3-release.apk`，**17,600,158 bytes**，SHA-256 `B3A3ED623D866F52B06B6184B92500A29251703C68FBC7DD2F9456128AFD6CA6`。
 - 0.19.0 的最终构建：`testDebugUnitTest` **86 个通过**，`lintDebug` **0 error（38 warning / 8 hint）**，`assembleRelease` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.19.0-release.apk`，**17,632,926 bytes**，SHA-256 `626736B59D1B773A432AE8F9D0FAED2AB81C83BB5DA3219DB57F774C9729C021`。
+- 1.20.0 的最终构建：`testDebugUnitTest` **94 个通过（9 个新增）**，`lintDebug` **0 error（35 warning / 9 hint）**，`assembleRelease` 与 `assembleDebug` 成功，`apksigner verify` 通过，证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式候选 `D:\LrcHud-keys\lrchud-1.20.0-release.apk`，**17,649,446 bytes**，SHA-256 `4A47B753CB2E6B1CCDCB883BA70AD8332EB7B7564569EFAB9554C5B4E25773D9`。旧正式 APK 归档到 `D:\LrcHud-keys\archive`，校验清单 `D:\LrcHud-keys\SHA256SUMS.txt`。
 - 手机已从 debug 0.14.3 切换到正式签名的 0.15.0（versionCode 25，`pkgFlags` 无 `DEBUGGABLE`）。切换前用 `run-as` 把 `files` 与 `shared_prefs` 备份到 `D:\Android\icon-work\lrchud-0.14.3-phone-data-backup.tar`（SHA-256 `A5293F2077A2EF6370EAC467A60390F0768B8B3334B43FC6CE22704CACE2C7D4`）；因为 `uninstall -k` 后仍不能跨签名安装，使用同一把正式密钥签了一个临时可调试包，经 `run-as` 写回备份，再覆盖安装回官方非调试 APK。恢复后作品库仍有 3 个作品，主题、教程状态、悬浮窗设置和封面回来；已补授悬浮窗、`POST_NOTIFICATIONS`，并确认通知使用权监听仍在。系统应用信息页显示新图标和版本 0.15.0；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
@@ -299,13 +300,25 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 - 真机（0.19.0 / versionCode 35）逐页截图检查全部六页；验证底部章节从第1页点「外观」会到第5页（读到「外观设置」），点「页面」到第3页；「上一步」从第3页回到第2页；点「说明」到第6页后「开始使用」关闭并回到主界面，主界面按钮与底部 dock 正常；再次从「更多 → 使用教程」打开从 01/06 封面开始；点「关闭」也能收起。测试结束停在主界面，overlay 服务未启动，用户数据与播放不变。
 - 86 个 JVM 测试通过，lint 0 error（38 warning / 8 hint，比 0.18.3 少 1 hint），APK 17,632,926 bytes，SHA-256 见最终构建；提交与归档见 README / releasing。
 
+### 全面稳定性检测、修复与发布整理（1.20.0，2026-12-18）
+
+- 审计入口：3 个只读子审查（服务/媒体会话生命周期、持久化/文件输入、Compose 生命周期/状态）加主审；`git ls-files`/未跟踪/忽略目录/归档/设备历史日志核对。设备 Dropbox 历史仅一条 LrcHud 崩溃：2026-12-16 v0.9.0 `LyricOverlayView.measureItemHeight` NPE（TextView 无 LayoutParams）；当前视图在构造时显式设置 `ViewGroup.LayoutParams` 且后续多次重写测量路径，当前版本无对应崩溃，无 ANR 记录。
+- 服务稳定性：`OverlayService` 增加单线程 worker，启动时从 `works.json` 读取 active work 与解析手动缓存移出主线程，切歌解析同样在 worker 上完成并用 `sourceGeneration`/`documentGeneration`/track key 防陈旧结果覆盖；播放中 50ms ticker，隐藏或非播放约 1s，并立即响应状态/文档完成；新增作品已不存在状态，不再回退旧 `overlay.lrc`；标题为空时隐藏旧章节字幕；`resizeInProgress` 保护手势尺寸不被几何刷新回滚，结束再持久化。
+- 持久化和输入：`OverlayLrcStore.save` 与 `WorkLibraryStore.saveCover` 改为临时文件+fsync+原子替换，前者串行；手动开始悬浮改在 IO 协程保存并捕获失败，权限回调/后台启动失败不再崩。工作库校验 `version==1` 与 works 数组、加载失败回退备份；`normalizeWorks` 修复空/重复 ID、重复字幕路径、清理悬空手动绑定；新增 `rename`/`replaceCover` 在锁内合并元数据，避免 UI 快照覆盖并发变化。扫描加已访问目录集合、最多128目录/8层/500字幕/16M字符，处理重复 display name、注入斜杠并用可读的 `(2)` 后缀去重；`isCancelled` 让离开页面尽快停止；重新扫描有任何读不到的字幕就保留旧库和绑定。
+- 生命周期与状态：`LocalLrcPageActive` 仅活动顶层页为 true；主预览(active work 400ms、媒体探测100ms、服务500ms)、Works(1s)、Permissions(1s)、Probe(250ms) 用 `repeatOnLifecycle(STARTED)` 且在非活动页停止；媒体探测/权限状态读取移入 IO（主线程不阻塞）；`Permission` 更新在恢复时重读偏好，服务拖拽过的宽高不会被旧滑杆值写回。导航页偏移用 rememberSaveable；教程和设置使用独立 UUID 触摸令牌，服务静态集合跨重建保留，教程 ON_PAUSE 还原触摸、ON_RESUME 抑制。
+- 交互容错：Works 的改名/删除/手动绑定/清绑定/封面流程区分 CancellationException 并显示 I/O 失败消息，不崩进程；待选的改名/封面/删除/手动匹配 ID 与改名文本用 rememberSaveable。手动选文件加载带 `manualPickPending` 与加载开始时的 active work 快照，`PreviewSourceRules.shouldManualFileTakeOver` 只在当前 picker 结果且 active work 未在此期间变化时接管；恢复的旧 URI 不再清掉后来跟谁的作品。旧 overlay 文件的跨页重启更新失败改为 Toast。
+- 隐私与备份：`AndroidManifest` 显式 `fullBackupContent=false`、`dataExtractionRules=@xml/data_extraction_rules`，规则对 cloud-backup 与 device-transfer 排除 root/file/database/sharedpref/external/device_* 域；删除未使用的模板 `backup_rules.xml`。字段内容仍全本地，未新增网络权限。
+- 清理与归档：`docs/icon-concepts` 75项/约18.6MB 的未采纳图标探索稿打成 `D:\LrcHud-keys\archive\design-history\icon-concepts-2026-12-18.zip`（9,082,744 bytes）并从工作树移出；26个旧正式 APK 移入 `D:\LrcHud-keys\archive`，根目录只留1.20.0候选、签名材料与 `SHA256SUMS.txt`（27个APK哈希）。临时 QA 包/合成字幕、外部 inspect 临时目录清除。最终验证后停 Gradle daemon 并删 `.gradle`、`.kotlin`、`build`、`app/build`。
+- 验证：`testDebugUnitTest` **94通过/0失败**（新增预览接管规则3例、工作库归一/路径去重4例、二进制原子写1例）；`lintDebug` **0 error、35 warning、9 hint**（比0.19.0少3 warning，均无新增严重项）；`assembleRelease`/`assembleDebug` 成功，签名证书不变。1.20.0 候选安装到真机（覆盖0.19.0，数据保留），启动成功，原 active work/12字字幕等界面仍在，Works/Settings 页面可用，无 FATAL/ANR。另建独立 `.qa` debug 包（同签名仅debug后缀 `applicationIdSuffix = ".qa"`，不改 release），用合成字幕实际启动前台 OverlayService，验证 `app=ProcessRecord`、`isForeground=true`、窗口存在、同进程重复启动仍同PID且仅1个ServiceRecord、无 FATAL/ANR；QA包装完即卸载，真实数据未动。
+- 本轮尚未完成/保留项：未在真实 DLsite Sound 上重新做长时间播放/切章/后台杀进程恢复回归（本轮服务实测是 QA 手动字幕路径，跟随作品路径的异步加载只经代码检查/编译/正常工作库界面恢复验证）；未引入 Android instrumentation 测试（现有/新增仍为 JVM 测试）；持久化 URI 授权在删除作品时释放、断链后的重新授权、孤立封面的启动清理、把字幕正文从 works.json 拆分以支持超大作品库仍未实现，列为后续候选，不阻塞本次发布。
+
 ## 已知限制与下一步
 
 未完成/未验证：
 
 - 长时间运行稳定性，尤其是进程被系统终止后的恢复；
 - 分屏、自由窗口和复杂多窗口场景；
-- GitHub Release 发布（0.19.0 正式包已构建、校验并安装到手机，尚未创建 GitHub Release）；
+- GitHub Release 发布（1.20.0 候选、校验并安装到手机，GitHub 文案已写入 `docs/releases/1.20.0.md`，尚未推送或创建 Release，等待用户确认）；
 - 0.15.0 已提供 `<monochrome>` 图层；尚未在多个第三方桌面逐一验证 Android 13+ 系统主题图标的取色效果。
 - 歌词平滑滚动的 debug 预览已验证；真实 DLsite Sound 播放会话下还需重新体验一次，尤其是连续短句、暂停/继续、拖动进度和倍速变化。
 - 作品字幕夹的初始章节匹配、手动绑定/恢复已验证；0.13.1 已修复并真机验证该页的悬浮窗拖动、缩放。尚未在 DLsite Sound 中实际切到下一章看自动切换。作品库当前添加了 3 部真实作品（原有 1 部 12 个 LRC；测试时新增 1 部 VTT-only 7 个字幕、1 部 TXT-as-WebVTT 3 个字幕），其余含字幕作品需要从界面继续添加；尚未逐部验证特殊命名。
@@ -313,7 +326,7 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 下一步建议：
 
 1. 在真实 DLsite Sound 播放中回归一次 0.18.3 的主界面、实时同步和悬浮字幕，确认自动色带和紧凑 dock 不会遮挡歌词 / 控件，并确认真实字幕页面上的纵向滚动 / 横滑手势互不冲突；目前是在空状态页和作品库验证的新 UI，播放中的主界面、当前作品摘要卡的当前曲目 / 匹配态还需要真实播放回归；
-2. 如需公开发布，创建 GitHub Release（0.19.0）；
+2. 获用户确认后正式发布：提交并推送 main、创建并推送 tag v1.20.0、上传 `lrchud-1.20.0-release.apk` 与 `SHA256SUMS.txt`，使用 `docs/releases/1.20.0.md` 作为 GitHub Release 正文；
 3. 在真实播放中用“下一首”确认作品切章后自动切换，并继续添加、校验其余作品；
 4. 继续处理进程恢复、分屏等已知限制。
 

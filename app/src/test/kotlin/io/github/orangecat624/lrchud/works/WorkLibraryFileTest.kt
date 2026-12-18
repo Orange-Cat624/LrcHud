@@ -46,4 +46,16 @@ class WorkLibraryFileTest {
         assertEquals("new content", target.readText(Charsets.UTF_8))
         assertEquals(true, directory.isDirectory)
     }
+
+    @Test
+    fun binaryReplacementUsesTheSameAtomicPathAndLeavesNoTemporaryFile() {
+        val target = File(temporaryFolder.root, "overlay.lrc")
+        target.writeText("old subtitle", Charsets.UTF_8)
+        val bytes = byteArrayOf(0, 1, 2, 3, 127, -1, -2)
+
+        writeBytesAtomically(target, bytes)
+
+        assertEquals(bytes.toList(), target.readBytes().toList())
+        assertEquals(setOf("overlay.lrc"), temporaryFolder.root.list()?.toSet())
+    }
 }

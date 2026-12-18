@@ -7,6 +7,7 @@ import android.content.Context
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LoadedLrcFile
 import io.github.orangecat624.lrchud.lrc.SubtitleParser
+import io.github.orangecat624.lrchud.works.writeTextAtomically
 import java.io.File
 
 /**
@@ -17,17 +18,20 @@ import java.io.File
 object OverlayLrcStore {
     private const val FILE_NAME = "overlay.lrc"
 
+    @Synchronized
     fun save(context: Context, file: LoadedLrcFile) {
-        context.openFileOutput(FILE_NAME, Context.MODE_PRIVATE)
-            .bufferedWriter(Charsets.UTF_8)
-            .use { writer -> writer.write(file.sourceText) }
+        // Never truncate the last good copy in place: a process death or a
+        // second writer must not leave a half-written subtitle for START_STICKY.
+        writeTextAtomically(File(context.filesDir, FILE_NAME), file.sourceText)
     }
 
+    @Synchronized
     fun load(context: Context): LrcDocument? {
         val text = loadText(context) ?: return null
         return SubtitleParser.parseDocument(text)
     }
 
+    @Synchronized
     fun loadText(context: Context): String? {
         val file = File(context.filesDir, FILE_NAME)
         if (!file.isFile) return null

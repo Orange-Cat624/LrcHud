@@ -60,6 +60,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -96,6 +97,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.orangecat624.lrchud.PermissionsActivity
 import io.github.orangecat624.lrchud.ProbeActivity
 import io.github.orangecat624.lrchud.R
@@ -113,6 +118,7 @@ import io.github.orangecat624.lrchud.overlay.OverlayLrcStore
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
+import io.github.orangecat624.lrchud.ui.navigation.LocalLrcPageActive
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.LrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.ThemeMode
@@ -124,6 +130,7 @@ import io.github.orangecat624.lrchud.works.WorkLibraryStore
 import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
 import java.io.IOException
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
@@ -132,6 +139,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed interface LrcPreviewUiState {
@@ -159,21 +167,38 @@ fun LrcPreviewScreen(
 ) {
     val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val pageActive = LocalLrcPageActive.current
     var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var loadRequest by remember { mutableStateOf(0) }
+    var manualPickPending by remember { mutableStateOf(false) }
     var uiState by remember { mutableStateOf<LrcPreviewUiState>(LrcPreviewUiState.Empty) }
     var showTutorial by rememberSaveable {
         mutableStateOf(!TutorialPreferences.hasSeenTutorial(context))
     }
 
-    DisposableEffect(showTutorial) {
-        val suppressOverlayTouch = showTutorial
-        if (suppressOverlayTouch) {
-            OverlayService.setUiTouchSuppressed(context, "tutorial", true)
-        }
-        onDispose {
-            if (suppressOverlayTouch) {
-                OverlayService.setUiTouchSuppressed(context, "tutorial", false)
+    val tutorialTouchToken = remember { "tutorial-${UUID.randomUUID()}" }
+    DisposableEffect(showTutorial, lifecycleOwner) {
+        if (!showTutorial) {
+            onDispose {}
+        } else {
+            fun syncTouchSuppression() {
+                OverlayService.setUiTouchSuppressed(
+                    context,
+                    tutorialTouchToken,
+                    lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+                )
+            }
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_PAUSE) {
+                    syncTouchSuppression()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            syncTouchSuppression()
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                OverlayService.setUiTouchSuppressed(context, tutorialTouchToken, false)
             }
         }
     }
@@ -188,6 +213,7 @@ fun LrcPreviewScreen(
             } catch (_: SecurityException) {
                 // Some document providers do not support persistent permissions.
             }
+            manualPickPending = true
             selectedUri = uri.toString()
             loadRequest++
         }
@@ -196,7 +222,9 @@ fun LrcPreviewScreen(
     val pickFile: () -> Unit = { filePicker.launch(arrayOf("*/*")) }
 
     var activeWorkPreview by remember { mutableStateOf<ActiveWorkPreview?>(null) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(pageActive) {
+        if (!pageActive) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         var knownWorkId: String? = null
         var knownRevision = Long.MIN_VALUE
         var loadedWork: Work? = null
@@ -226,12 +254,16 @@ fun LrcPreviewScreen(
             }
             delay(ACTIVE_WORK_POLL_INTERVAL_MS)
         }
+        }
     }
 
     LaunchedEffect(selectedUri, loadRequest) {
+        val fromUserPick = manualPickPending
+        if (fromUserPick) manualPickPending = false
         val uriString = selectedUri
-        if (uriString == null) {
-            uiState = LrcPreviewUiState.Empty
+        val activeWorkAtStart = WorkLibraryStore.activeWorkId(context)
+        if (uriString == null || (!fromUserPick && activeWorkAtStart != null)) {
+            if (uriString == null) uiState = LrcPreviewUiState.Empty
             return@LaunchedEffect
         }
 
@@ -258,20 +290,30 @@ fun LrcPreviewScreen(
         }
         uiState = loadedState
         if (loadedState is LrcPreviewUiState.Loaded) {
-            val wasFollowingWork = WorkLibraryStore.activeWorkId(context) != null
-            WorkLibraryStore.clearActiveWork(context)
-            activeWorkPreview = null
-            if (OverlayService.isRunning) {
-                val overlayText = withContext(Dispatchers.IO) { OverlayLrcStore.loadText(context) }
-                if (wasFollowingWork || overlayText != loadedState.file.sourceText) {
-                    withContext(Dispatchers.IO) {
-                        OverlayLrcStore.save(context, loadedState.file)
+            val activeWorkNow = WorkLibraryStore.activeWorkId(context)
+            if (shouldManualFileTakeOver(fromUserPick, activeWorkAtStart, activeWorkNow)) {
+                WorkLibraryStore.clearActiveWork(context)
+                activeWorkPreview = null
+                if (OverlayService.isRunning) {
+                    val updated = try {
+                        withContext(Dispatchers.IO) { OverlayLrcStore.save(context, loadedState.file) }
+                        if (OverlayService.isRunning) {
+                            ContextCompat.startForegroundService(
+                                context,
+                                Intent(context, OverlayService::class.java),
+                            )
+                        }
+                        true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
                     }
-                    ContextCompat.startForegroundService(
+                    Toast.makeText(
                         context,
-                        Intent(context, OverlayService::class.java),
-                    )
-                    Toast.makeText(context, "悬浮字幕已更新", Toast.LENGTH_SHORT).show()
+                        if (updated) "悬浮字幕已更新" else "悬浮字幕更新失败，请检查存储空间后重试",
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
             }
         }
@@ -788,52 +830,72 @@ private fun LrcLoadedContent(
 ) {
     val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val pageActive = LocalLrcPageActive.current
+    val scope = rememberCoroutineScope()
     var liveSyncEnabled by rememberSaveable { mutableStateOf(autoFollowInitially) }
     var mediaState by remember { mutableStateOf<MediaSessionProbeState?>(null) }
     var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(liveSyncEnabled) {
-        if (!liveSyncEnabled) {
+    LaunchedEffect(liveSyncEnabled, pageActive) {
+        if (!liveSyncEnabled || !pageActive) {
             mediaState = null
             return@LaunchedEffect
         }
-        while (isActive) {
-            mediaState = withContext(Dispatchers.IO) {
-                readMediaSessionProbe(context)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                mediaState = withContext(Dispatchers.IO) {
+                    readMediaSessionProbe(context)
+                }
+                delay(LIVE_SYNC_POLL_INTERVAL_MS)
             }
-            delay(LIVE_SYNC_POLL_INTERVAL_MS)
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            serviceRunning = OverlayService.isRunning
-            delay(500)
+    LaunchedEffect(pageActive) {
+        if (!pageActive) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                serviceRunning = OverlayService.isRunning
+                delay(500)
+            }
         }
     }
 
-    val startCurrentSourceOverlay: () -> Unit = {
-        if (sourceIsWork) {
-            ContextCompat.startForegroundService(
-                context,
-                Intent(context, OverlayService::class.java),
-            )
-        } else {
-            startOverlayService(context, file)
+    val startOverlay: (String) -> Unit = { successMessage ->
+        scope.launch {
+            val started = try {
+                if (!sourceIsWork) {
+                    withContext(Dispatchers.IO) { OverlayLrcStore.save(context, file) }
+                }
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, OverlayService::class.java),
+                )
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            serviceRunning = if (started) true else OverlayService.isRunning
+            message = if (started) {
+                successMessage
+            } else {
+                "无法启动悬浮字幕，请检查存储空间或系统权限后重试。"
+            }
         }
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        startCurrentSourceOverlay()
-        serviceRunning = true
-        message = if (granted) {
+        startOverlay(if (granted) {
             "悬浮字幕已启动。"
         } else {
             "悬浮字幕已启动；未允许通知，可在幕读中停止。"
-        }
+        })
     }
 
     val syncedLine = if (liveSyncEnabled) {
@@ -886,9 +948,7 @@ private fun LrcLoadedContent(
                 }
 
                 else -> {
-                    startCurrentSourceOverlay()
-                    serviceRunning = true
-                    message = "悬浮字幕已启动。"
+                    startOverlay("悬浮字幕已启动。")
                 }
             }
         }
@@ -1525,12 +1585,6 @@ private fun currentSyncedLine(
     val positionMs = state.estimatedPositionMs ?: return null
 
     return LrcSynchronizer.currentLine(document, positionMs)
-}
-
-private fun startOverlayService(context: Context, file: LoadedLrcFile) {
-    WorkLibraryStore.clearActiveWork(context)
-    OverlayLrcStore.save(context, file)
-    ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
 }
 
 private fun openOverlaySettings(context: Context) {

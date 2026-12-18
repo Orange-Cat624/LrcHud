@@ -12,6 +12,7 @@ import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 /**
  * One subtitle file of a work.
@@ -60,24 +61,25 @@ object WorkLibraryStore {
         if (!file.isFile) return null
         return runCatching {
             val root = JSONObject(file.readText(Charsets.UTF_8))
+            if (root.optInt("version", -1) != 1) return@runCatching null
             val array = root.optJSONArray("works")
-            if (array == null) {
-                emptyList()
-            } else {
+            if (array == null) return@runCatching null
+            normalizeWorks(
                 buildList {
                     for (index in 0 until array.length()) {
                         val item = array.optJSONObject(index) ?: continue
                         add(item.toWork())
                     }
                 }
-            }
+            )
         }.getOrNull()
     }
 
     @Synchronized
     fun saveAll(context: Context, works: List<Work>) {
+        val safeWorks = normalizeWorks(works)
         val array = JSONArray()
-        works.forEach { array.put(it.toJson()) }
+        safeWorks.forEach { array.put(it.toJson()) }
         val root = JSONObject().put("version", 1).put("works", array)
         val content = root.toString()
         val directory = context.filesDir
@@ -137,8 +139,26 @@ object WorkLibraryStore {
     fun saveCover(context: Context, workId: String, bytes: ByteArray): String {
         val dir = File(context.filesDir, COVERS_DIR).apply { mkdirs() }
         val name = "${workId}-${System.currentTimeMillis()}.img"
-        File(dir, name).writeBytes(bytes)
+        writeBytesAtomically(File(dir, name), bytes)
         return name
+    }
+
+    /** Renames a work without replacing other concurrently changed fields. */
+    @Synchronized
+    fun rename(context: Context, workId: String, name: String): Boolean {
+        val works = loadAll(context)
+        if (works.none { it.id == workId }) return false
+        saveAll(context, works.map { if (it.id == workId) it.copy(name = name) else it })
+        return true
+    }
+
+    /** Atomically points a work at a new cover and returns the cover it replaced. */
+    @Synchronized
+    fun replaceCover(context: Context, workId: String, coverFile: String): CoverReplacement {
+        val works = loadAll(context)
+        val old = works.firstOrNull { it.id == workId } ?: return CoverReplacement(false, null)
+        saveAll(context, works.map { if (it.id == workId) it.copy(coverFile = coverFile) else it })
+        return CoverReplacement(true, old.coverFile)
     }
 
     fun coverFile(context: Context, coverName: String): File? {
@@ -234,9 +254,32 @@ object WorkLibraryStore {
             name = optString("name").takeIf { it.isNotBlank() } ?: "未命名作品",
             coverFile = optString("coverFile").takeIf { it.isNotBlank() && !isNull("coverFile") },
             folderUri = optString("folderUri").takeIf { it.isNotBlank() && !isNull("folderUri") },
-            subtitles = subtitles.filter { it.relativePath.isNotBlank() },
-            manualBindings = bindings,
+            subtitles = subtitles.filter { it.relativePath.isNotBlank() }.distinctBy { it.relativePath },
+            manualBindings = bindings.filterValues { target -> subtitles.any { it.relativePath == target } },
             createdAtMs = optLong("createdAtMs"),
+        )
+    }
+}
+
+data class CoverReplacement(val applied: Boolean, val previousCover: String?)
+
+/**
+ * Repairs persisted data that a provider or a hand-edited backup may have
+ * left with ambiguous identifiers. Valid entries keep their identity.
+ */
+internal fun normalizeWorks(works: List<Work>): List<Work> {
+    val ids = mutableSetOf<String>()
+    return works.map { work ->
+        val subtitles = work.subtitles
+            .filter { it.relativePath.isNotBlank() }
+            .distinctBy { it.relativePath }
+        val validPaths = subtitles.mapTo(mutableSetOf()) { it.relativePath }
+        val id = work.id.takeIf { it.isNotBlank() && it !in ids } ?: UUID.randomUUID().toString()
+        ids += id
+        work.copy(
+            id = id,
+            subtitles = subtitles,
+            manualBindings = work.manualBindings.filterValues { it in validPaths },
         )
     }
 }
@@ -246,6 +289,10 @@ object WorkLibraryStore {
  * atomic rename, so a process death cannot leave a half-written works.json.
  */
 internal fun writeTextAtomically(target: File, content: String) {
+    writeBytesAtomically(target, content.toByteArray(Charsets.UTF_8))
+}
+
+internal fun writeBytesAtomically(target: File, bytes: ByteArray) {
     val directory = target.parentFile ?: throw IOException("文件没有父目录：${target.absolutePath}")
     if (!directory.isDirectory && !directory.mkdirs()) {
         throw IOException("无法创建文件夹：${directory.absolutePath}")
@@ -253,7 +300,7 @@ internal fun writeTextAtomically(target: File, content: String) {
     val temporary = File.createTempFile(".${target.name}.", ".tmp", directory)
     try {
         FileOutputStream(temporary).use { output ->
-            output.write(content.toByteArray(Charsets.UTF_8))
+            output.write(bytes)
             output.flush()
             output.fd.sync()
         }

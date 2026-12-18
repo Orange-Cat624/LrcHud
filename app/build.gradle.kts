@@ -19,8 +19,8 @@ android {
     applicationId = "io.github.orangecat624.lrchud"
     minSdk = 26
     targetSdk = 36
-    versionCode = 35
-    versionName = "0.19.0"
+    versionCode = 36
+    versionName = "1.20.0"
   }
 
   signingConfigs {
@@ -34,6 +34,11 @@ android {
     }
   }
   buildTypes {
+    debug {
+      // Lets a debug build be installed alongside the release for on-device
+      // verification without replacing the user's data or signature.
+      applicationIdSuffix = ".qa"
+    }
     release {
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -66,6 +71,7 @@ dependencies {
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.recyclerview)
 

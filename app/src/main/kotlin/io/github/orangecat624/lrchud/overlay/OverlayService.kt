@@ -39,6 +39,9 @@ import io.github.orangecat624.lrchud.sync.PlaybackPositionCalculator
 import io.github.orangecat624.lrchud.works.Work
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
 import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 class OverlayService : Service() {
@@ -55,6 +58,11 @@ class OverlayService : Service() {
     private var activeWork: Work? = null
     private var activeWorkSubtitlePath: String? = null
     private var lastWorkTrackKey: String? = null
+    private var resizeInProgress = false
+    private var destroyed = false
+    private var sourceGeneration = 0
+    private var documentGeneration = 0
+    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var fontSizeSp = OverlaySettings.DEFAULT_FONT_SIZE_SP
     private var fontFamily = OverlaySettings.DEFAULT_FONT_FAMILY
@@ -71,10 +79,8 @@ class OverlayService : Service() {
     private var displayHeight = 0
     private var panelWidthPx = 0
     private var panelHeightPx = 0
-    private val suppressedBy = mutableSetOf<String>()
-
     private val touchSuppressed: Boolean
-        get() = suppressedBy.isNotEmpty()
+        get() = touchSuppressionTokens.isNotEmpty()
 
     private var moveStartX = 0
     private var moveStartY = 0
@@ -88,7 +94,14 @@ class OverlayService : Service() {
     private val overlayTicker = object : Runnable {
         override fun run() {
             updateOverlay()
-            mainHandler.postDelayed(this, TICK_INTERVAL_MS)
+            val period = if (
+                overlayVisible && playbackSnapshot?.state == PlaybackState.STATE_PLAYING
+            ) {
+                TICK_INTERVAL_MS
+            } else {
+                IDLE_TICK_INTERVAL_MS
+            }
+            mainHandler.postDelayed(this, period)
         }
     }
 
@@ -112,13 +125,13 @@ class OverlayService : Service() {
             when (intent?.action) {
                 ACTION_UI_TOUCH_SUPPRESS -> {
                     val token = intent.getStringExtra(EXTRA_SUPPRESSION_TOKEN).orEmpty()
-                    suppressedBy.add(token)
+                    if (token.isNotEmpty()) touchSuppressionTokens.add(token)
                     applyInteractionFlags()
                 }
 
                 ACTION_UI_TOUCH_RESTORE -> {
                     val token = intent.getStringExtra(EXTRA_SUPPRESSION_TOKEN).orEmpty()
-                    suppressedBy.remove(token)
+                    touchSuppressionTokens.remove(token)
                     applyInteractionFlags()
                 }
 
@@ -157,6 +170,7 @@ class OverlayService : Service() {
 
         override fun onResizeStart() {
             val params = overlayParams ?: return
+            resizeInProgress = true
             resizeStartWidth = params.width
             resizeStartHeight = params.height
             resizeStartX = params.x
@@ -209,6 +223,8 @@ class OverlayService : Service() {
                 )
             }
             OverlaySettings.savePosition(this@OverlayService, params.x, params.y)
+            resizeInProgress = false
+            refreshOverlayGeometry()
         }
     }
 
@@ -253,29 +269,25 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        val work = WorkLibraryStore.activeWork(this)
-        workMode = work != null
-        activeWork = work
+        val generation = ++sourceGeneration
+        workMode = false
+        activeWork = null
         activeWorkSubtitlePath = null
         lastWorkTrackKey = null
         overlayLineIndex = -1
         overlayVisible = false
-        if (work == null) {
-            val loadedDocument = OverlayLrcStore.load(this)
-            if (loadedDocument == null) {
-                stopSelf()
-                return START_NOT_STICKY
-            }
-            document = loadedDocument
-        } else {
-            document = null
-            overlayView?.let { hideOverlay(it) }
+        documentGeneration++
+        document = null
+        overlayView?.apply {
+            setLines(emptyList())
+            hideOverlay(this)
         }
         loadSettings()
         updatePanelSize()
 
         val currentTracker = tracker ?: DlsiteSessionTracker(this, mainHandler) { snapshot ->
             playbackSnapshot = snapshot
+            wakeOverlayTicker()
         }.also { tracker = it }
         currentTracker.start()
         mainHandler.removeCallbacks(sessionRefresh)
@@ -285,21 +297,19 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (workMode) {
-            refreshWorkDocument(playbackSnapshot)
-            if (document == null) {
-                overlayView?.let { hideOverlay(it) }
-            }
-        }
-        overlayView?.setLines(document?.lines ?: emptyList())
         applyAppearance()
+        loadCurrentSource(generation)
 
         return START_STICKY
     }
 
     override fun onDestroy() {
+        destroyed = true
+        sourceGeneration++
+        documentGeneration++
         isRunning = false
         mainHandler.removeCallbacksAndMessages(null)
+        worker.shutdownNow()
         OverlaySettings.unregisterListener(this, settingsListener)
         tracker?.stop()
         tracker = null
@@ -317,6 +327,89 @@ class OverlayService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private sealed interface SourceLoad {
+        data class Manual(val document: LrcDocument?) : SourceLoad
+        data class Follow(val work: Work) : SourceLoad
+        data object Missing : SourceLoad
+        data class Failed(val cause: Throwable) : SourceLoad
+    }
+
+    /**
+     * Reading works.json and parsing a subtitle can take longer than a frame
+     * on a large library. Keep that work off the service's main thread and
+     * ignore results from a start request that has since been superseded.
+     */
+    private fun loadCurrentSource(generation: Int) {
+        val appContext = applicationContext
+        worker.execute {
+            val result = runCatching {
+                val activeId = WorkLibraryStore.activeWorkId(appContext)
+                if (activeId == null) {
+                    val document = runCatching { OverlayLrcStore.load(appContext) }.getOrNull()
+                    SourceLoad.Manual(document)
+                } else {
+                    val work = WorkLibraryStore.activeWork(appContext)
+                    if (work == null) SourceLoad.Missing else SourceLoad.Follow(work)
+                }
+            }.getOrElse { SourceLoad.Failed(it) }
+            mainHandler.post {
+                if (destroyed || generation != sourceGeneration) return@post
+                when (result) {
+                    is SourceLoad.Manual -> {
+                        workMode = false
+                        activeWork = null
+                        document = result.document
+                        if (result.document == null) {
+                            stopSelf()
+                        } else {
+                            overlayView?.setLines(result.document.lines)
+                            wakeOverlayTicker()
+                        }
+                    }
+
+                    is SourceLoad.Follow -> {
+                        workMode = true
+                        activeWork = result.work
+                        document = null
+                        activeWorkSubtitlePath = null
+                        lastWorkTrackKey = null
+                        overlayLineIndex = -1
+                        overlayView?.setLines(emptyList())
+                        refreshWorkDocument(playbackSnapshot)
+                        wakeOverlayTicker()
+                    }
+
+                    SourceLoad.Missing,
+                    is SourceLoad.Failed,
+                    -> {
+                        // A stored work id that no longer resolves must not fall
+                        // back to an unrelated old manual file.
+                        document = null
+                        workMode = false
+                        activeWork = null
+                        overlayView?.let { hideOverlay(it) }
+                        stopSelf()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun wakeOverlayTicker() {
+        if (destroyed) return
+        mainHandler.removeCallbacks(overlayTicker)
+        mainHandler.post(overlayTicker)
+    }
+
+    private fun clearWorkDocument() {
+        documentGeneration++
+        document = null
+        activeWorkSubtitlePath = null
+        overlayLineIndex = -1
+        overlayVisible = false
+        overlayView?.setLines(emptyList())
+    }
 
     private fun promoteToForeground(): Boolean {
         val notification = buildNotification()
@@ -412,7 +505,9 @@ class OverlayService : Service() {
         applyOverlayStyle(view, showHandles = !clickThrough && !touchSuppressed)
 
         val params = overlayParams ?: return
-        val panelChanged = updatePanelSize()
+        // The resize gesture owns width/height until onResizeEnd commits them;
+        // a periodic refresh must not snap the panel back to the old fraction.
+        val panelChanged = if (resizeInProgress) false else updatePanelSize()
         val oldX = params.x
         val oldY = params.y
         if (panelChanged) {
@@ -623,31 +718,46 @@ class OverlayService : Service() {
      */
     private fun refreshWorkDocument(snapshot: DlsitePlaybackSnapshot?) {
         val work = activeWork ?: return
-        val title = snapshot?.title?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val title = snapshot?.title?.trim()?.takeIf { it.isNotEmpty() }
+        if (title == null) {
+            if (lastWorkTrackKey != null || document != null || activeWorkSubtitlePath != null) {
+                lastWorkTrackKey = null
+                clearWorkDocument()
+                wakeOverlayTicker()
+            }
+            return
+        }
         val trackKey = WorkSubtitleMatcher.bindingKey(title)
         if (trackKey == lastWorkTrackKey) return
         lastWorkTrackKey = trackKey
 
         val subtitle = WorkSubtitleMatcher.match(title, work)
+        clearWorkDocument()
         if (subtitle == null) {
-            activeWorkSubtitlePath = null
-            document = null
-            overlayLineIndex = -1
             return
         }
-        if (subtitle.relativePath == activeWorkSubtitlePath && document != null) return
-
-        val parsed = runCatching { SubtitleParser.parseDocument(subtitle.text) }.getOrNull()
-        if (parsed == null || parsed.lines.isEmpty()) {
-            activeWorkSubtitlePath = null
-            document = null
-            overlayLineIndex = -1
-            return
+        val generation = documentGeneration
+        val text = subtitle.text
+        val relativePath = subtitle.relativePath
+        worker.execute {
+            val parsed = runCatching { SubtitleParser.parseDocument(text) }.getOrNull()
+            mainHandler.post {
+                if (destroyed ||
+                    generation != documentGeneration ||
+                    lastWorkTrackKey != trackKey ||
+                    activeWork !== work
+                ) {
+                    return@post
+                }
+                if (parsed != null && parsed.lines.isNotEmpty()) {
+                    document = parsed
+                    activeWorkSubtitlePath = relativePath
+                    overlayLineIndex = -1
+                    overlayView?.setLines(parsed.lines)
+                    wakeOverlayTicker()
+                }
+            }
         }
-        document = parsed
-        activeWorkSubtitlePath = subtitle.relativePath
-        overlayLineIndex = -1
-        overlayView?.setLines(parsed.lines)
     }
 
     private fun hideOverlay(view: LyricOverlayView) {
@@ -747,11 +857,21 @@ class OverlayService : Service() {
         var isRunning: Boolean = false
             private set
 
+        /**
+         * Owned by the UI process (same process as this service). Keeping the
+         * desired owners outside the Service instance means a UI that asked
+         * for touch suppression before a sticky restart is still respected.
+         */
+        private val touchSuppressionTokens: MutableSet<String> =
+            ConcurrentHashMap.newKeySet()
+
         fun setUiTouchSuppressed(
             context: Context,
             token: String,
             suppressed: Boolean,
         ) {
+            if (token.isEmpty()) return
+            if (suppressed) touchSuppressionTokens.add(token) else touchSuppressionTokens.remove(token)
             if (!isRunning) return
             val action = if (suppressed) ACTION_UI_TOUCH_SUPPRESS else ACTION_UI_TOUCH_RESTORE
             context.sendBroadcast(
@@ -786,6 +906,7 @@ class OverlayService : Service() {
         private const val MAIN_REQUEST_CODE = 1003
         private const val SETTINGS_REQUEST_CODE = 1004
         private const val TICK_INTERVAL_MS = 50L
+        private const val IDLE_TICK_INTERVAL_MS = 1_000L
         private const val SESSION_REFRESH_INTERVAL_MS = 1_000L
     }
 }

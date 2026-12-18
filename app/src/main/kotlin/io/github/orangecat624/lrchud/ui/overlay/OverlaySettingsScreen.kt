@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.overlay.LyricOverlayView
 import io.github.orangecat624.lrchud.overlay.OverlayFonts
@@ -95,6 +99,7 @@ fun OverlaySettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val palette = LocalLrcHudPalette.current
     val themeSettings = remember(context) { ThemeSettings.get(context) }
     var maxFontSizeSp by remember { mutableStateOf(OverlaySettings.fontSizeSp(context)) }
@@ -107,6 +112,27 @@ fun OverlaySettingsScreen(
     var panelWidthFraction by remember { mutableStateOf(OverlaySettings.panelWidthFraction(context)) }
     var panelHeightFraction by remember { mutableStateOf(OverlaySettings.panelHeightFraction(context)) }
     var clickThrough by remember { mutableStateOf(OverlaySettings.isClickThrough(context)) }
+    fun reloadFromPreferences() {
+        maxFontSizeSp = OverlaySettings.fontSizeSp(context)
+        fontFamily = OverlaySettings.fontFamily(context)
+        textColor = OverlaySettings.textColor(context)
+        textAlpha = OverlaySettings.textAlpha(context)
+        backdropId = OverlaySettings.backdropStyle(context)
+        backgroundAlpha = OverlaySettings.backgroundAlpha(context)
+        borderWidthDp = OverlaySettings.borderWidthDp(context)
+        panelWidthFraction = OverlaySettings.panelWidthFraction(context)
+        panelHeightFraction = OverlaySettings.panelHeightFraction(context)
+        clickThrough = OverlaySettings.isClickThrough(context)
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            // The live overlay may have persisted a drag-resize while this
+            // screen was stopped; do not let a stale slider revert it.
+            if (event == Lifecycle.Event.ON_RESUME) reloadFromPreferences()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val selectedFont = OverlayFonts.byId(fontFamily)
     val selectedBackdrop = OverlayGlassStyles.byId(backdropId)
 

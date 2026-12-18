@@ -22,13 +22,15 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,10 +51,12 @@ import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.works.WorksScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val SETTINGS_TOUCH_TOKEN = "pager-settings"
+/** True only for the top-level page currently selected by the filmstrip. */
+val LocalLrcPageActive = compositionLocalOf { true }
 
 /**
  * The three top-level destinations live in one Activity and one hand-driven
@@ -74,10 +78,11 @@ fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
     val tabs = LrcMainTab.entries
     val lastTabIndex = tabs.lastIndex
     val scope = rememberCoroutineScope()
+    val settingsTouchToken = remember { "pager-settings-${UUID.randomUUID()}" }
 
     // Page units: 0 = Subtitles, -1 = Works, -2 = Settings. Keeping this as a
     // page fraction (not pixels) makes rotation and density changes harmless.
-    var pageOffset by remember { mutableFloatStateOf(-startTab.ordinal.toFloat()) }
+    var pageOffset by rememberSaveable { mutableStateOf(-startTab.ordinal.toFloat()) }
     val animationJob = remember { mutableStateOf<Job?>(null) }
     val selectedPage by remember {
         derivedStateOf { (-pageOffset).roundToInt().coerceIn(0, lastTabIndex) }
@@ -128,7 +133,7 @@ fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
             fun syncTouchSuppression() {
                 OverlayService.setUiTouchSuppressed(
                     context,
-                    SETTINGS_TOUCH_TOKEN,
+                    settingsTouchToken,
                     lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
                 )
             }
@@ -141,7 +146,7 @@ fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
             syncTouchSuppression()
             onDispose {
                 lifecycleOwner.lifecycle.removeObserver(observer)
-                OverlayService.setUiTouchSuppressed(context, SETTINGS_TOUCH_TOKEN, false)
+                OverlayService.setUiTouchSuppressed(context, settingsTouchToken, false)
             }
         }
     }
@@ -218,7 +223,8 @@ fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
                                     else Modifier.clearAndSetSemantics {},
                                 ),
                         ) {
-                            when (tab) {
+                            CompositionLocalProvider(LocalLrcPageActive provides (tab == activeTab)) {
+                                when (tab) {
                                 LrcMainTab.SUBTITLES -> LrcPreviewScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     onOpenWorks = { goToTab(LrcMainTab.WORKS) },
@@ -231,6 +237,7 @@ fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
                                 LrcMainTab.SETTINGS -> OverlaySettingsScreen(
                                     onBack = { goToTab(LrcMainTab.SUBTITLES) },
                                 )
+                                }
                             }
                         }
                     }
