@@ -8,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,15 +61,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.orangecat624.lrchud.ui.navigation.LrcBottomBar
+import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
+import io.github.orangecat624.lrchud.ui.navigation.switchLrcTab
 import io.github.orangecat624.lrchud.ui.preview.LrcBackdrop
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.works.Work
@@ -100,6 +98,7 @@ internal fun WorksBookshelf(
     onManualMatch: (Work) -> Unit,
     onClearManualBinding: (Work) -> Unit,
 ) {
+    val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
     val activeWork = works.firstOrNull { it.id == activeWorkId }
     val shelves = remember(works) { works.chunked(3) }
@@ -109,6 +108,12 @@ internal fun WorksBookshelf(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
+            bottomBar = {
+                LrcBottomBar(
+                    selected = LrcMainTab.WORKS,
+                    onSelect = { tab -> context.switchLrcTab(LrcMainTab.WORKS, tab) },
+                )
+            },
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -126,7 +131,7 @@ internal fun WorksBookshelf(
                     },
                     title = {
                         Text(
-                            text = "我的书架",
+                            text = "作品库",
                             style = MaterialTheme.typography.titleLarge,
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.SemiBold,
@@ -160,7 +165,7 @@ internal fun WorksBookshelf(
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "把故事，一册一册收好。",
+                        text = "把作品和字幕，收在一处。",
                         style = MaterialTheme.typography.headlineSmall,
                         fontFamily = FontFamily.Serif,
                         fontWeight = FontWeight.SemiBold,
@@ -169,7 +174,7 @@ internal fun WorksBookshelf(
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        text = "每部作品是一册书。点「开始跟随」回到主界面看匹配字幕；需要悬浮窗时，在主界面再打开。",
+                        text = "选一部作品开始跟随后，回到主界面看匹配字幕；需要悬浮窗时，在主界面再打开。",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,
                     )
@@ -186,7 +191,7 @@ internal fun WorksBookshelf(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = if (works.isEmpty()) "空书架" else "${works.size} 册藏书",
+                            text = if (works.isEmpty()) "尚无作品" else "${works.size} 部作品",
                             color = palette.accentStrong,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -238,7 +243,7 @@ internal fun WorksBookshelf(
                     } else {
                         if (activeWork != null) {
                             item(key = "reading-slip-${activeWork.id}") {
-                                ActiveReadingSlip(
+                                ActiveWorkBanner(
                                     work = activeWork,
                                     isRunning = serviceRunning,
                                     currentTitle = currentTitle,
@@ -263,7 +268,7 @@ internal fun WorksBookshelf(
                         }
                         item(key = "shelf-hint") {
                             Text(
-                                text = "每本书右上角的「···」\n可改名、换封面、重新扫描或删除。",
+                                text = "点作品下方的「管理」\n可改名、换封面、重新扫描或删除。",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 18.dp),
@@ -355,47 +360,12 @@ private fun ShelfBook(
                         .padding(horizontal = 7.dp, vertical = 3.dp),
                 ) {
                     Text(
-                        text = "在读",
+                        text = "跟随中",
                         color = palette.buttonContent,
                         fontSize = 9.sp,
                         lineHeight = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.7.sp,
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 1.dp, end = 1.dp),
-            ) {
-                BookOptionsButton(
-                    contentDescription = "${work.name} 的更多操作",
-                    onClick = { menuOpen = true },
-                )
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("改名") },
-                        enabled = !busy,
-                        onClick = { menuOpen = false; onRename() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("换封面") },
-                        enabled = !busy,
-                        onClick = { menuOpen = false; onChangeCover() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("重新扫描") },
-                        enabled = !busy,
-                        onClick = { menuOpen = false; onRescan() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("删除") },
-                        enabled = !busy,
-                        onClick = { menuOpen = false; onDelete() },
                     )
                 }
             }
@@ -418,7 +388,7 @@ private fun ShelfBook(
         Text(
             text = buildString {
                 append("${work.subtitles.size} 个字幕")
-                if (isActive) append(" · 在读")
+                if (isActive) append(" · 当前作品")
             },
             color = palette.muted,
             fontSize = 10.5.sp,
@@ -450,6 +420,41 @@ private fun ShelfBook(
                 border = BorderStroke(1.dp, palette.accentStrong.copy(alpha = 0.5f)),
             ) {
                 Text("开始跟随", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+        Box(modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            TextButton(
+                onClick = { menuOpen = true },
+                enabled = !busy,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = palette.muted),
+            ) {
+                Text("管理", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text("改名") },
+                    enabled = !busy,
+                    onClick = { menuOpen = false; onRename() },
+                )
+                DropdownMenuItem(
+                    text = { Text("换封面") },
+                    enabled = !busy,
+                    onClick = { menuOpen = false; onChangeCover() },
+                )
+                DropdownMenuItem(
+                    text = { Text("重新扫描") },
+                    enabled = !busy,
+                    onClick = { menuOpen = false; onRescan() },
+                )
+                DropdownMenuItem(
+                    text = { Text("删除") },
+                    enabled = !busy,
+                    onClick = { menuOpen = false; onDelete() },
+                )
             }
         }
     }
@@ -502,7 +507,7 @@ private fun BookshelfCover(work: Work, modifier: Modifier = Modifier) {
                         .border(1.dp, palette.buttonContent.copy(alpha = 0.48f), RoundedCornerShape(6.dp)),
                 )
                 Text(
-                    text = work.name.firstOrNull { !it.isWhitespace() }?.toString() ?: "书",
+                    text = work.name.firstOrNull { !it.isWhitespace() }?.toString() ?: "幕",
                     modifier = Modifier.align(Alignment.Center),
                     color = palette.buttonContent.copy(alpha = 0.94f),
                     fontSize = 46.sp,
@@ -535,42 +540,6 @@ private fun BookshelfCover(work: Work, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BookOptionsButton(
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    val palette = LocalLrcHudPalette.current
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(palette.surface.copy(alpha = 0.86f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(modifier = Modifier.size(16.dp)) {
-                val gap = size.width / 4f
-                val radius = size.minDimension * 0.105f
-                repeat(3) { index ->
-                    drawCircle(
-                        color = palette.text,
-                        radius = radius,
-                        center = Offset(gap * (index + 1), size.height / 2f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ShelfBoard(modifier: Modifier = Modifier) {
     val palette = LocalLrcHudPalette.current
     val shape = RoundedCornerShape(7.dp)
@@ -594,7 +563,7 @@ private fun ShelfBoard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ActiveReadingSlip(
+private fun ActiveWorkBanner(
     work: Work,
     isRunning: Boolean,
     currentTitle: String?,
@@ -617,41 +586,22 @@ private fun ActiveReadingSlip(
         border = BorderStroke(1.dp, palette.buttonContent.copy(alpha = 0.12f)),
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(palette.buttonContent.copy(alpha = 0.14f))
-                        .border(1.dp, palette.buttonContent.copy(alpha = 0.4f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "读",
-                        color = palette.buttonContent,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Spacer(Modifier.width(11.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isRunning) "悬浮字幕已开启" else "正在读这一本",
-                        color = palette.buttonContent.copy(alpha = 0.78f),
-                        fontSize = 10.5.sp,
-                        letterSpacing = 0.7.sp,
-                    )
-                    Text(
-                        text = work.name,
-                        color = palette.buttonContent,
-                        fontSize = 16.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = if (isRunning) "当前作品 · 悬浮字幕已开启" else "当前作品",
+                    color = palette.buttonContent.copy(alpha = 0.78f),
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.7.sp,
+                )
+                Text(
+                    text = work.name,
+                    color = palette.buttonContent,
+                    fontSize = 16.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Spacer(Modifier.height(11.dp))
             Box(
@@ -755,7 +705,7 @@ private fun EmptyBookshelf(onAdd: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            text = "书架还空着。",
+            text = "还没有作品。",
             style = MaterialTheme.typography.headlineSmall,
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.SemiBold,
@@ -763,7 +713,7 @@ private fun EmptyBookshelf(onAdd: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "添加第一部作品，把散落的字幕收成一册书。",
+            text = "添加第一部作品，选择包含字幕的文件夹，字幕会按章节自动匹配。",
             color = palette.muted,
             fontSize = 13.sp,
             lineHeight = 20.sp,

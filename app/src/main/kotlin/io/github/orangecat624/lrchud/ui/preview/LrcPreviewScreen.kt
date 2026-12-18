@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,8 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +67,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -100,7 +96,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.PermissionsActivity
 import io.github.orangecat624.lrchud.ProbeActivity
 import io.github.orangecat624.lrchud.R
@@ -119,6 +114,9 @@ import io.github.orangecat624.lrchud.overlay.OverlayLrcStore
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
+import io.github.orangecat624.lrchud.ui.navigation.LrcBottomBar
+import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
+import io.github.orangecat624.lrchud.ui.navigation.switchLrcTab
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.LrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.ThemeMode
@@ -157,12 +155,6 @@ private data class ActiveWorkPreview(
     val parseFailed: Boolean,
     val probeError: String?,
 )
-
-private enum class LrcMainTab {
-    SUBTITLES,
-    WORKS,
-    SETTINGS,
-}
 
 @Composable
 fun LrcPreviewScreen(modifier: Modifier = Modifier) {
@@ -289,10 +281,6 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
     val openWorks: () -> Unit = {
         context.startActivity(Intent(context, WorksActivity::class.java))
     }
-    val openSettings: () -> Unit = {
-        context.startActivity(Intent(context, OverlaySettingsActivity::class.java))
-    }
-
     Box(modifier = modifier.fillMaxSize().background(palette.background)) {
         LrcBackdrop(palette, Modifier.fillMaxSize())
         Column(modifier = Modifier.fillMaxSize()) {
@@ -354,13 +342,7 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
             }
             LrcBottomBar(
                 selected = LrcMainTab.SUBTITLES,
-                onSelect = { tab ->
-                    when (tab) {
-                        LrcMainTab.SUBTITLES -> Unit
-                        LrcMainTab.WORKS -> openWorks()
-                        LrcMainTab.SETTINGS -> openSettings()
-                    }
-                },
+                onSelect = { tab -> context.switchLrcTab(LrcMainTab.SUBTITLES, tab) },
             )
         }
     }
@@ -486,110 +468,6 @@ private fun LrcTopBar(
                     },
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun LrcBottomBar(
-    selected: LrcMainTab,
-    onSelect: (LrcMainTab) -> Unit,
-) {
-    val palette = LocalLrcHudPalette.current
-    val dockShape = RoundedCornerShape(30.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .shadow(14.dp, dockShape)
-                .clip(dockShape)
-                .background(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            palette.surface.copy(alpha = 0.90f),
-                            palette.surface.copy(alpha = 0.72f),
-                        ),
-                    ),
-                    shape = dockShape,
-                )
-                .border(1.dp, palette.themeBorder, dockShape)
-                .padding(5.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LrcBottomItem(
-                label = "字幕",
-                iconRes = R.drawable.ic_nav_subtitles,
-                selected = selected == LrcMainTab.SUBTITLES,
-                onClick = { onSelect(LrcMainTab.SUBTITLES) },
-                modifier = Modifier.weight(1f),
-            )
-            LrcBottomItem(
-                label = "作品",
-                iconRes = R.drawable.ic_nav_works,
-                selected = selected == LrcMainTab.WORKS,
-                onClick = { onSelect(LrcMainTab.WORKS) },
-                modifier = Modifier.weight(1f),
-            )
-            LrcBottomItem(
-                label = "设置",
-                iconRes = R.drawable.ic_nav_settings,
-                selected = selected == LrcMainTab.SETTINGS,
-                onClick = { onSelect(LrcMainTab.SETTINGS) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun LrcBottomItem(
-    label: String,
-    iconRes: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalLrcHudPalette.current
-    val itemShape = RoundedCornerShape(25.dp)
-    val background by animateColorAsState(
-        targetValue = if (selected) palette.accentStrong else Color.Transparent,
-        label = "bottomDockItemBackground",
-    )
-    val foreground by animateColorAsState(
-        targetValue = if (selected) palette.buttonContent else palette.muted,
-        label = "bottomDockItemContent",
-    )
-    Box(
-        modifier = modifier
-            .height(50.dp)
-            .clip(itemShape)
-            .background(background, itemShape)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = foreground,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = label,
-                color = foreground,
-                fontSize = 10.sp,
-                letterSpacing = 0.8.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            )
         }
     }
 }

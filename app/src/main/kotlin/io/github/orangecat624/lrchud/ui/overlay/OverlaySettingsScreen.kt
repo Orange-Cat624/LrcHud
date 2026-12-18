@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.overlay.OverlaySettings
+import io.github.orangecat624.lrchud.ui.navigation.LrcBottomBar
+import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
+import io.github.orangecat624.lrchud.ui.navigation.switchLrcTab
+import io.github.orangecat624.lrchud.ui.preview.LrcBackdrop
+import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.ThemeMode
 import io.github.orangecat624.lrchud.ui.theme.ThemeSettings
 import java.util.Locale
@@ -82,6 +88,7 @@ fun OverlaySettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val palette = LocalLrcHudPalette.current
     val themeSettings = remember(context) { ThemeSettings.get(context) }
     var maxFontSizeSp by remember { mutableStateOf(OverlaySettings.fontSizeSp(context)) }
     var fontFamily by remember { mutableStateOf(OverlaySettings.fontFamily(context)) }
@@ -93,24 +100,37 @@ fun OverlaySettingsScreen(
     var panelHeightFraction by remember { mutableStateOf(OverlaySettings.panelHeightFraction(context)) }
     var clickThrough by remember { mutableStateOf(OverlaySettings.isClickThrough(context)) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text("悬浮字幕设置") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
-        },
-    ) { innerPadding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        LrcBackdrop(palette, Modifier.matchParentSize())
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            bottomBar = {
+                LrcBottomBar(
+                    selected = LrcMainTab.SETTINGS,
+                    onSelect = { tab -> context.switchLrcTab(LrcMainTab.SETTINGS, tab) },
+                )
+            },
+            topBar = {
+                TopAppBar(
+                    title = { Text("悬浮字幕设置") },
+                    navigationIcon = {
+                        TextButton(
+                            onClick = onBack,
+                            colors = ButtonDefaults.textButtonColors(contentColor = palette.text),
+                        ) {
+                            Text("返回")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                        titleContentColor = palette.headline,
+                        navigationIconContentColor = palette.text,
+                    ),
+                )
+            },
+        ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -295,6 +315,7 @@ fun OverlaySettingsScreen(
                 )
             }
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 }
