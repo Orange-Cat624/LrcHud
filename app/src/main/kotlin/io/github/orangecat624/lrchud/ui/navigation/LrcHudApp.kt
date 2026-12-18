@@ -4,22 +4,39 @@
 package io.github.orangecat624.lrchud.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -30,51 +47,74 @@ import io.github.orangecat624.lrchud.ui.preview.LrcBackdrop
 import io.github.orangecat624.lrchud.ui.preview.LrcPreviewScreen
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.works.WorksScreen
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val SETTINGS_TOUCH_TOKEN = "pager-settings"
-private const val TAB_TRANSITION_MS = 300
 
 /**
- * The three top-level destinations live in one Activity and one pager.
+ * The three top-level destinations live in one Activity and one hand-driven
+ * filmstrip (a Compose Row of full-width pages).
  *
- * Direction comes from tab order: Subtitles (0) < Works (1) < Settings (2).
- * A tap animates through page positions, while a horizontal drag follows the
- * finger and settles on one of the pages. There is no fade-through or
- * left-to-right activity transition that could contradict the move direction.
+ * The native Pager's velocity fling was deliberately not used: a short fast
+ * flick advanced a page even after its positional threshold was raised. Here
+ * the finger moves [pageOffset] directly, and release only changes page when
+ * the deliberate drag distance threshold is met. Direction comes purely from
+ * page order and finger movement, so every transition is physically continuous:
+ * pages can never jump across the user's finger.
  */
 @Composable
 fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
     val palette = LocalLrcHudPalette.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val density = LocalDensity.current
     val tabs = LrcMainTab.entries
-    val pagerState = rememberPagerState(
-        initialPage = startTab.ordinal,
-        pageCount = { tabs.size },
-    )
-    val scope = rememberCoroutineScope()
-    val activeTab = tabs[pagerState.currentPage]
     val lastTabIndex = tabs.lastIndex
+    val scope = rememberCoroutineScope()
 
-    val goToTab: (LrcMainTab) -> Unit = { tab ->
-        val fromPage = pagerState.currentPage
-        if (fromPage != tab.ordinal || pagerState.isScrollInProgress) {
-            val extraPages = (abs(tab.ordinal - fromPage) - 1).coerceAtLeast(0)
-            scope.launch {
-                pagerState.animateScrollToPage(
-                    page = tab.ordinal,
-                    animationSpec = tween(
-                        durationMillis = TAB_TRANSITION_MS + extraPages * 80,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
-            }
+    // Page units: 0 = Subtitles, -1 = Works, -2 = Settings. Keeping this as a
+    // page fraction (not pixels) makes rotation and density changes harmless.
+    var pageOffset by remember { mutableFloatStateOf(-startTab.ordinal.toFloat()) }
+    val animationJob = remember { mutableStateOf<Job?>(null) }
+    val selectedPage by remember {
+        derivedStateOf { (-pageOffset).roundToInt().coerceIn(0, lastTabIndex) }
+    }
+    val activeTab = tabs[selectedPage]
+
+    fun animateToPage(targetPage: Int, extraPages: Int = 0) {
+        val target = targetPage.coerceIn(0, lastTabIndex)
+        val targetOffset = -target.toFloat()
+        animationJob.value?.cancel()
+        if (abs(targetOffset - pageOffset) < 0.0001f) {
+            pageOffset = targetOffset
+            return
+        }
+        val startOffset = pageOffset
+        animationJob.value = scope.launch {
+            Animatable(startOffset, Float.VectorConverter).animateTo(
+                targetValue = targetOffset,
+                animationSpec = tween(
+                    durationMillis = 300 + extraPages * 80,
+                    easing = FastOutSlowInEasing,
+                ),
+            ) { pageOffset = value }
+            pageOffset = targetOffset
         }
     }
 
-    BackHandler(enabled = pagerState.currentPage != startTab.ordinal) {
+    val goToTab: (LrcMainTab) -> Unit = { tab ->
+        val target = tab.ordinal
+        if (abs(pageOffset - (-target.toFloat())) > 0.0001f) {
+            val nearestPage = (-pageOffset).roundToInt().coerceIn(0, lastTabIndex)
+            val extraPages = (abs(target - nearestPage) - 1).coerceAtLeast(0)
+            animateToPage(target, extraPages)
+        }
+    }
+
+    BackHandler(enabled = selectedPage != startTab.ordinal) {
         goToTab(startTab)
     }
 
@@ -113,97 +153,87 @@ fun LrcHudApp(startTab: LrcMainTab = LrcMainTab.SUBTITLES) {
     ) {
         LrcBackdrop(palette, Modifier.matchParentSize())
         Column(modifier = Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pagerState,
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .pointerInput(pagerState, lastTabIndex) {
-                        // Deliberately manual: the stock pager turns a quick
-                        // 60dp flick into a page change. Watching subtitles
-                        // should tolerate that kind of accidental brush.
+                    .pointerInput(Unit) {
                         val switchThresholdPx = 88.dp.toPx()
-                        var startPage = 0
-                        var direction = 0
+                        var startPage = startTab.ordinal
+                        var startOffset = -startTab.ordinal.toFloat()
                         var totalDrag = 0f
-                        var dispatched = 0f
-                        var directionAllowed = false
-
-                        fun settle(targetPage: Int) {
-                            scope.launch {
-                                pagerState.animateScrollToPage(
-                                    page = targetPage,
-                                    animationSpec = tween(
-                                        durationMillis = 280,
-                                        easing = FastOutSlowInEasing,
-                                    ),
-                                )
-                            }
-                        }
 
                         detectHorizontalDragGestures(
                             onDragStart = {
-                                startPage = pagerState.currentPage
-                                direction = 0
+                                animationJob.value?.cancel()
+                                startOffset = pageOffset
+                                startPage = (-startOffset).roundToInt().coerceIn(0, lastTabIndex)
                                 totalDrag = 0f
-                                dispatched = 0f
-                                directionAllowed = false
                             },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
                                 totalDrag += dragAmount
-                                if (direction == 0) {
-                                    direction = if (dragAmount < 0f) 1 else -1
-                                    directionAllowed = startPage + direction in 0..lastTabIndex
-                                }
-                                if (!directionAllowed) return@detectHorizontalDragGestures
-                                // Follow the finger, but cap the pull to 80%
-                                // of one page: a single gesture can never skip
-                                // over an intermediate destination.
-                                val pageWidth = pagerState.layoutInfo.pageSize.toFloat()
-                                if (pageWidth <= 0f) return@detectHorizontalDragGestures
-                                val maxPull = pageWidth * 0.80f
-                                val next = (dispatched + dragAmount).coerceIn(-maxPull, maxPull)
-                                val delta = next - dispatched
-                                if (delta != 0f) {
-                                    pagerState.dispatchRawDelta(delta)
-                                    dispatched = next
+                                val pageWidth = size.width.toFloat()
+                                if (pageWidth > 0f) {
+                                    // Follow the finger one-to-one, limited to
+                                    // 80% of the neighbouring page so one
+                                    // gesture can never skip an intermediate
+                                    // destination or expose empty gutter.
+                                    val desired = startOffset + totalDrag / pageWidth
+                                    val low = maxOf(-lastTabIndex.toFloat(), startOffset - 0.8f)
+                                    val high = minOf(0f, startOffset + 0.8f)
+                                    pageOffset = desired.coerceIn(low, high)
                                 }
                             },
                             onDragEnd = {
-                                if (directionAllowed) {
-                                    val changedPage = abs(totalDrag) >= switchThresholdPx
-                                    settle(
-                                        if (changedPage) {
-                                            (startPage + direction).coerceIn(0, lastTabIndex)
-                                        } else {
-                                            startPage
-                                        },
-                                    )
-                                }
+                                val move = if (totalDrag < 0f) 1 else -1
+                                val canMove = startPage + move in 0..lastTabIndex
+                                val reachedThreshold = abs(totalDrag) >= switchThresholdPx
+                                val target = if (canMove && reachedThreshold) startPage + move else startPage
+                                animateToPage(target)
                             },
                             onDragCancel = {
-                                if (directionAllowed) settle(startPage)
+                                animateToPage(startPage)
                             },
                         )
                     },
-                userScrollEnabled = false,
-                beyondViewportPageCount = tabs.lastIndex,
-                pageSpacing = 0.dp,
-            ) { page ->
-                when (tabs[page]) {
-                    LrcMainTab.SUBTITLES -> LrcPreviewScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        onOpenWorks = { goToTab(LrcMainTab.WORKS) },
-                    )
+                contentAlignment = Alignment.TopStart,
+            ) {
+                val pageWidth = maxWidth
+                val pageWidthPx = with(density) { pageWidth.toPx() }
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                        .requiredWidth(pageWidth * tabs.size)
+                        .offset { IntOffset((pageOffset * pageWidthPx).roundToInt(), 0) },
+                ) {
+                    tabs.forEach { tab ->
+                        Box(
+                            modifier = Modifier
+                                .width(pageWidth)
+                                .fillMaxHeight()
+                                .then(
+                                    if (tab == activeTab) Modifier
+                                    else Modifier.clearAndSetSemantics {},
+                                ),
+                        ) {
+                            when (tab) {
+                                LrcMainTab.SUBTITLES -> LrcPreviewScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                    onOpenWorks = { goToTab(LrcMainTab.WORKS) },
+                                )
 
-                    LrcMainTab.WORKS -> WorksScreen(
-                        onBack = { goToTab(LrcMainTab.SUBTITLES) },
-                    )
+                                LrcMainTab.WORKS -> WorksScreen(
+                                    onBack = { goToTab(LrcMainTab.SUBTITLES) },
+                                )
 
-                    LrcMainTab.SETTINGS -> OverlaySettingsScreen(
-                        onBack = { goToTab(LrcMainTab.SUBTITLES) },
-                    )
+                                LrcMainTab.SETTINGS -> OverlaySettingsScreen(
+                                    onBack = { goToTab(LrcMainTab.SUBTITLES) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
             LrcBottomBar(

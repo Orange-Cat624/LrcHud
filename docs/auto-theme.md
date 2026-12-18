@@ -49,7 +49,7 @@
 
 ## 0.17.0–0.17.1：UI 也跟着主题走
 
-> 0.17.2 已把下面的 Activity 切换方案替换为单 Activity 分页器与有阈值的手势；当前导航以 0.17.2 一节为准，以下保留为 0.17.0–0.17.1 的历史。
+> 0.17.2 已把下面的 Activity 切换方案替换为单 Activity 分页器与有阈值的手势；0.17.3 又修正了其中的跟手问题，当前导航以 0.17.3 一节为准。以下保留为 0.17.0–0.17.1 的历史。
 
 ### 底部导航：三个页面共用、常驻、缩紧
 
@@ -77,11 +77,21 @@
 
 - 三个顶层页面现在都住在**同一个 MainActivity**里：新的 `ui/navigation/LrcHudApp.kt` 用 `HorizontalPager + rememberPagerState` 承载 `字幕(0) / 作品(1) / 设置(2)`。`MainActivity`、`WorksActivity`、`OverlaySettingsActivity` 都只负责把 `startTab`（默认字幕）交给 `LrcHudApp`；不再用 `startActivity` 切换 tab，也不再调用已删除的 `switchLrcTab`。页面各自的 `LrcBackdrop` 和底栏全部移出，改为 `LrcHudApp` 统一绘制一份全屏背景与底栏，滑动时底栏保持不动，渐变也不会在底部接缝处突变。
 - 点导航按钮时调用 `pagerState.animateScrollToPage`，用 `tween(300ms + 额外跨页数 × 80ms, FastOutSlowInEasing)` 平滑滑过去。页面顺序固定，方向自然正确：去序号更大的页面（向右）时新页从**右侧**进入、旧页向左退；去序号更小的页面（向左）时新页从**左侧**进入、旧页向右退。从最右「设置」点「作品」或「字幕」不会再出现反方向的 Activity 入场动画。
-- 横滑改成受控手势：`HorizontalPager(userScrollEnabled = false)`，由同一层的 `pointerInput(detectHorizontalDragGestures)` 接管。手指横向拖动时用 `pagerState.dispatchRawDelta` 让页面**跟着手指走**（最多拉到 80% 一页，绝不会一次跳两页）；松手时拖动距离达到 **88dp**（约 360dp 屏幕宽度的 24%）才进入相邻页面，不足则滑回起始页。**它不看速度**：短促的 57dp 快速轻扫不会触发，只有明确的横向长拖才会切换；到边界（字幕再向右、设置再向左）不移动。垂直滚动、按钮和滑块仍由子控件优先消费，不受影响。
+- 横滑改成受控手势：`HorizontalPager(userScrollEnabled = false)`，由同一层的 `pointerInput(detectHorizontalDragGestures)` 接管，松手时拖动距离达到 **88dp**（约 360dp 屏幕宽度的 24%）才进入相邻页面，不足则滑回起始页，**它不看速度**。⚠️ 但 `pagerState.dispatchRawDelta` 在这个自定义手势里返回 `0f`，没有真正消费拖动：手指移动时页面几乎不动，松手才由 `animateScrollToPage` 整段滑过去，所以 0.17.2 的「跟手」说法经录屏逐帧检查后撤回；修复见下方 0.17.3。
 - 删除了 0.17.1 的 Activity 切换方式。主界面里的返回规则现在是 `BackHandler`：当前页不是起点时用同一分页动画回到 `startTab`（从主界面打开的主机 startTab=字幕，因此作品/设置返回都回到字幕）；在 `startTab` 时 Back 交回系统正常退出/关闭 Activity。从通知打开的 `OverlaySettingsActivity` 也使用 `LrcHudApp(startTab=设置)`，因此设置页仍有完整三 tab 导航，Back 在设置起点按系统行为结束该 Activity。
 - 悬浮字幕的触摸抑制随单 Activity 迁移：`LrcHudApp` 在 `activeTab == SETTINGS` 时用 `LifecycleEventObserver` 注册 `pager-settings` token，只有 Activity 处于 RESUMED 才调用 `OverlayService.setUiTouchSuppressed(..., true)`；切走或 ON_PAUSE 即恢复，移除旧 `OverlaySettingsActivity.onResume/onPause` 的全局 token。这样设置页里仍能正常操作，「作品/字幕」页也不会被误抑制。
 - 验证：78 个 JVM 单元测试通过；`lintDebug` 0 error（36 warning / 9 hint）；`assembleRelease` 成功，签名证书仍为原 SHA-256 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.17.2-release.apk`，9,385,502 bytes，SHA-256 `6F1E55467579D5EDB636AF0CDA14EF6DB8384E29E2888C7306C2BC99C8743FB9`；手机同签名覆盖安装为 0.17.2（versionCode 29，`pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`）。
-- 真机（iQOO Neo10）实测：点底栏「作品」后仍为同一 `MainActivity`，页面侧滑切入；从字幕页慢拖 110px / 600ms 不换页，快速短划 200px / 80ms 也不换页，明确左拖 400px / 300ms 才进入作品，反向 400px / 300ms 回到字幕；横向拖动中截图可见当前页被向左推开、作品页从右侧同步进入（真正的 pager 跟手，而不是松手后才换页）。在设置页拖动最大字号滑块可以把值从 18→23 且页面不会被误切，随后已点回 18 sp 原值；所有测试后作品、封面、时区保持原样，手机停在主界面、自动主题。
+- 真机（iQOO Neo10）实测：点底栏「作品」后仍为同一 `MainActivity`，页面侧滑切入；从字幕页慢拖 110px / 600ms 不换页，快速短划 200px / 80ms 也不换页，明确左拖 400px / 300ms 才进入作品，反向 400px / 300ms 回到字幕；在设置页拖动最大字号滑块可以把值从 18→23 且页面不会被误切，随后已点回 18 sp 原值。**注意：当时那张「拖动中」截图实际落在松手后的动画段；0.17.3 用录屏逐帧检查确认 0.17.2 拖动中页面不变，因此本段不能作为跟手证据。** 所有测试后作品、封面、时区保持原样。
+
+## 0.17.3：直接平移三页胶片，拖动真正跟手
+
+- 用户反馈 0.17.2「往左滑是先出现右边的界面，等松手了才会滑到左边」。录屏逐帧确认属实：拖动约 1.5 秒的后半段，字幕页一直保持静止；`LrcSwipe` 诊断显示 `PagerState.dispatchRawDelta` 的返回值是 `0.0`、`currentPageOffsetFraction` 一直是 `0.0`，只有 `onDragEnd` 调用 `animateScrollToPage` 后才一次滑到下一张。
+- 修复不再依赖 `HorizontalPager` 的滚动协议。`LrcHudApp` 现在用 `detectHorizontalDragGestures` 自己维护唯一的 `pageOffset`（单位为页，字幕=0、作品=-1、设置=-2）：`onHorizontalDrag` 按 `startOffset + totalDrag / pageWidth` 更新它，`Row(...).offset { IntOffset((pageOffset * pageWidthPx).roundToInt(), 0) }` 在布局阶段直接平移三张全宽胶片。拖动第 1 帧起两页就一起移动：向左拖时当前页向左移、右邻页从右边同步进入；向右拖镜像。松手后 `Animatable.animateTo` 用 `tween(300ms + 额外跨页数 × 80ms, FastOutSlowInEasing)` 只补完从当前偏移到目标页的剩余距离，不再从起点重播。
+- 阈值逻辑保持：用 `PointerInputScope` 实际像素累计 `totalDrag`，达到 **88dp**（此机 1260px 宽约 308px）且目标方向有邻页才提交切换；否则吸附回起始页。**完全不看速度/fling**；单次拖动最多离开起点 0.8 页，并在整条胶片两端 clamp，所以不会越过中间页或拉出空白。边界方向（字幕右拖、设置左拖）被 clamp 到原地。`onDragCancel` 回起始页；如果吸附动画播放到一半被新拖动打断，先取消动画并以当前真实偏移作为新起点。
+- `selectedPage` 只从 `-pageOffset.roundToInt()` 派生，底栏高亮、触摸抑制和 `BackHandler` 共用同一个值；不再另外保存一个可能和内容不同步的 `currentPage`。底栏点按仍调用同一 `animateToPage`，顺序与方向不变；非当前页用 `clearAndSetSemantics {}` 从无障碍树隐藏。设置页的 `pager-settings` 生命周期 token、三个入口的 `startTab`、统一背景和底栏均保留。
+- 实现中一度用 `BoxWithConstraints`（默认居中）里放 `Row.requiredWidth(3 页)`：超出父宽度的 Row 会被 `requiredWidth` 居中，首张实际落在 `x=-1260px`，表现为初始显示中间的作品页却高亮字幕。已用 **`.wrapContentWidth(Alignment.Start, unbounded = true)` 包住 Row** 并显式 `contentAlignment = Alignment.TopStart`。诊断日志确认三页的根坐标恢复为 `0 / 1260 / 2520 px`，初始截图也回到真正的「从一部作品开始」字幕页；这张图没有用户封面。
+- 最终真机验证（iQOO Neo10）：拖动中截图 `drag-mid-new.png` 同时看到字幕页被推到左侧、作品页从右侧进入；`offset` 日志记录到 `-5, -10, …, -413 …` 的逐帧递增，证明是在手指尚未抬起时移动。完成字幕→作品的慢拖后停在作品页且底栏高亮「作品」；随后在作品页做 **250→450px / 80ms 的短快右划**，偏移最终回到 `-1260px` 仍停在作品，说明短促轻扫不换页；再做 **250→750px / 300ms 的明确右拖**，偏移最终回到 `0px` 并回到字幕，方向与阈值都成立。以上验证后只移除了临时 `LrcFilm` 日志，行为代码未改。
+- 最终 `0.17.3` 构建：`testDebugUnitTest` **78 个通过**；`lintDebug` 0 error（36 warning / 9 hint）；`assembleRelease` 成功；`apksigner verify` 通过，签名证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.17.3-release.apk`，9,385,502 bytes，SHA-256 `E97FA7D0583E6B8E9809A56F004264E1CAE5F2FDEC0BDE92D407192B708D050C`；同签名覆盖安装为 0.17.3（versionCode 30，`pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`，非 debuggable）。0.17.2 及其之前的记录保留为历史；0.17.2 的 APK 未被覆盖。
 
 ## 已舍弃的方向
 
