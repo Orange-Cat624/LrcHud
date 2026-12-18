@@ -16,6 +16,7 @@ object OverlaySettings {
     private const val KEY_TEXT_COLOR = "text_color"
     private const val KEY_TEXT_ALPHA = "text_alpha"
     private const val KEY_BACKGROUND_ALPHA = "background_alpha"
+    private const val KEY_BACKDROP_STYLE = "backdrop_style"
     private const val KEY_BORDER_WIDTH_DP = "border_width_dp"
     private const val KEY_PANEL_WIDTH_FRACTION = "panel_width_fraction"
     private const val KEY_PANEL_HEIGHT_FRACTION = "panel_height_fraction"
@@ -29,16 +30,16 @@ object OverlaySettings {
     const val MIN_AUTO_FONT_SIZE_SP = 8f
 
     const val DEFAULT_FONT_FAMILY = "sans-serif"
-    val FONT_FAMILIES = listOf("sans-serif", "serif", "monospace", "sans-serif-light")
+    val FONT_FAMILIES: List<String> = OverlayFonts.all.map { it.id }
 
-    const val DEFAULT_TEXT_COLOR: Int = -1
+    val DEFAULT_TEXT_COLOR: Int = SubtitleColors.default.argb
     const val DEFAULT_TEXT_ALPHA = 1f
     const val MIN_TEXT_ALPHA = 0.35f
     const val MAX_TEXT_ALPHA = 1f
 
-    const val DEFAULT_BACKGROUND_ALPHA = 0.42f
-    const val MIN_BACKGROUND_ALPHA = 0.20f
-    const val MAX_BACKGROUND_ALPHA = 0.85f
+    const val DEFAULT_BACKGROUND_ALPHA = 0.90f
+    const val MIN_BACKGROUND_ALPHA = 0.88f
+    const val MAX_BACKGROUND_ALPHA = 0.97f
 
     const val DEFAULT_BORDER_WIDTH_DP = 1f
     const val MIN_BORDER_WIDTH_DP = 0f
@@ -77,6 +78,17 @@ object OverlaySettings {
 
     fun setTextColor(context: Context, color: Int) {
         preferences(context).edit().putInt(KEY_TEXT_COLOR, color).apply()
+    }
+
+    fun backdropStyle(context: Context): String {
+        val id = preferences(context).getString(KEY_BACKDROP_STYLE, OverlayGlassStyles.DEFAULT_ID)
+        return if (OverlayGlassStyles.isValid(id)) id ?: OverlayGlassStyles.DEFAULT_ID
+        else OverlayGlassStyles.DEFAULT_ID
+    }
+
+    fun setBackdropStyle(context: Context, id: String) {
+        val safeId = if (OverlayGlassStyles.isValid(id)) id else OverlayGlassStyles.DEFAULT_ID
+        preferences(context).edit().putString(KEY_BACKDROP_STYLE, safeId).apply()
     }
 
     fun textAlpha(context: Context): Float =

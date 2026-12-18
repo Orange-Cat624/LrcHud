@@ -6,7 +6,12 @@ package io.github.orangecat624.lrchud.overlay
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.text.LineBreaker
@@ -53,10 +58,11 @@ class LyricOverlayView(
     private val handler = Handler(Looper.getMainLooper())
     private val layoutManager = LinearLayoutManager(context)
     private val adapter = LyricAdapter()
-    private val recyclerView = RecyclerView(context)
+    private val recyclerView = FadingRecyclerView(context)
     private val dragHandleBar = FrameLayout(context)
     private val resizeGrip = ResizeGripView(context)
     private val measureTextView = TextView(context)
+    private var dragHandlePill: View? = null
 
     private var lines: List<LrcLine> = emptyList()
     private var currentLineIndex = -1
@@ -73,16 +79,19 @@ class LyricOverlayView(
     private var textAlpha = OverlaySettings.DEFAULT_TEXT_ALPHA
     private var backgroundAlpha = OverlaySettings.DEFAULT_BACKGROUND_ALPHA
     private var borderWidthDp = OverlaySettings.DEFAULT_BORDER_WIDTH_DP
+    private var backdropStyle = OverlayGlassStyles.byId(OverlayGlassStyles.DEFAULT_ID)
+    private var chromeColor = Color.argb(168, 0xD9, 0xC7, 0xF4)
 
     private var normalTypeface: Typeface = Typeface.DEFAULT
     private var boldTypeface: Typeface = Typeface.DEFAULT_BOLD
+    private var interactive = true
 
     private var dragStartRawX = 0f
     private var dragStartRawY = 0f
     private var resizeStartRawX = 0f
     private var resizeStartRawY = 0f
 
-    private val itemHorizontalPadding = dp(12)
+    private val itemHorizontalPadding = dp(18)
     private val itemVerticalPadding = dp(8)
 
     private val autoReturnRunnable = Runnable {
@@ -241,6 +250,7 @@ class LyricOverlayView(
         textAlpha: Float,
         backgroundAlpha: Float,
         borderWidthDp: Float,
+        backdropId: String,
         showHandles: Boolean,
     ) {
         val oldFontFamily = this.fontFamily
@@ -249,7 +259,8 @@ class LyricOverlayView(
             this.textColor != textColor ||
             this.textAlpha != textAlpha
         val backgroundChanged = this.backgroundAlpha != backgroundAlpha ||
-            this.borderWidthDp != borderWidthDp
+            this.borderWidthDp != borderWidthDp ||
+            this.backdropStyle.id != OverlayGlassStyles.byId(backdropId).id
         val handlesChanged = handlesVisible != showHandles
 
         this.maxFontSizeSp = maxFontSizeSp.coerceIn(
@@ -274,6 +285,7 @@ class LyricOverlayView(
             OverlaySettings.MIN_BORDER_WIDTH_DP,
             OverlaySettings.MAX_BORDER_WIDTH_DP,
         )
+        this.backdropStyle = OverlayGlassStyles.byId(backdropId)
 
         if (oldFontFamily != this.fontFamily || normalTypeface == Typeface.DEFAULT) {
             updateTypefaces()
@@ -304,6 +316,7 @@ class LyricOverlayView(
 
     private fun configureDragHandleBar() {
         dragHandleBar.setOnTouchListener { _, event ->
+            if (!interactive) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     dragStartRawX = event.rawX
@@ -329,21 +342,17 @@ class LyricOverlayView(
             }
         }
 
-        val pill = View(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(2).toFloat()
-                setColor(DRAG_HANDLE_COLOR)
-            }
-        }
+        val pill = View(context).also { dragHandlePill = it }
         dragHandleBar.addView(
             pill,
-            LayoutParams(dp(44), dp(4), Gravity.CENTER),
+            LayoutParams(dp(36), dp(3), Gravity.CENTER),
         )
+        updateDragHandlePill()
     }
 
     private fun configureResizeGrip() {
         resizeGrip.setOnTouchListener { _, event ->
+            if (!interactive) return@setOnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     resizeStartRawX = event.rawX
@@ -377,31 +386,53 @@ class LyricOverlayView(
         resizeGrip.visibility = state
     }
 
+    /**
+     * Lets the settings screen embed the real overlay as a non-interactive
+     * preview. Its list and handles are disabled together, so a vertical
+     * swipe over the preview still scrolls the settings page.
+     */
+    fun setInteractive(enabled: Boolean) {
+        interactive = enabled
+        recyclerView.isEnabled = enabled
+        dragHandleBar.isEnabled = enabled
+        resizeGrip.isEnabled = enabled
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // Returning before child dispatch keeps the embedded settings preview
+        // from stealing a vertical drag away from the page's scroll container.
+        if (!interactive) return false
+        return super.dispatchTouchEvent(ev)
+    }
+
     private fun updateTypefaces() {
-        normalTypeface = Typeface.create(fontFamily, Typeface.NORMAL)
-        boldTypeface = Typeface.create(fontFamily, Typeface.BOLD)
+        normalTypeface = OverlayFonts.typeface(context, fontFamily, Typeface.NORMAL)
+        boldTypeface = Typeface.create(normalTypeface, Typeface.BOLD)
     }
 
     private fun updateBackground() {
-        val alpha = (backgroundAlpha * 255f).roundToInt().coerceIn(0, 255)
-        val borderAlpha = (0.55f * 255f).roundToInt()
-        val borderPx = (borderWidthDp * resources.displayMetrics.density).roundToInt()
-        background = GradientDrawable().apply {
+        background = OverlayGlassDrawable(
+            style = backdropStyle,
+            backgroundAlpha = backgroundAlpha,
+            borderWidthDp = borderWidthDp,
+            density = resources.displayMetrics.density,
+        )
+        chromeColor = Color.argb(
+            172,
+            Color.red(backdropStyle.glowPrimary),
+            Color.green(backdropStyle.glowPrimary),
+            Color.blue(backdropStyle.glowPrimary),
+        )
+        updateDragHandlePill()
+        resizeGrip.invalidate()
+    }
+
+    private fun updateDragHandlePill() {
+        val pill = dragHandlePill ?: return
+        pill.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(22).toFloat()
-            orientation = GradientDrawable.Orientation.TOP_BOTTOM
-            colors = intArrayOf(
-                Color.argb(alpha, BACKGROUND_TOP_RED, BACKGROUND_TOP_GREEN, BACKGROUND_TOP_BLUE),
-                Color.argb(alpha, BACKGROUND_BOTTOM_RED, BACKGROUND_BOTTOM_GREEN, BACKGROUND_BOTTOM_BLUE),
-            )
-            if (borderPx > 0) {
-                setStroke(
-                    borderPx,
-                    Color.argb(borderAlpha, BORDER_RED, BORDER_GREEN, BORDER_BLUE),
-                )
-            } else {
-                setStroke(0, Color.TRANSPARENT)
-            }
+            cornerRadius = dp(2).toFloat()
+            setColor(chromeColor)
         }
     }
 
@@ -585,6 +616,18 @@ class LyricOverlayView(
             Color.blue(textColor),
         )
 
+    /**
+     * A short, downward text shadow keeps the softer accent colours readable
+     * over bright content showing through a more transparent panel.
+     */
+    private fun shadowColor(isCurrent: Boolean): Int =
+        Color.argb(
+            (textAlpha * (if (isCurrent) 0.72f else 0.42f) * 255f).roundToInt().coerceIn(0, 255),
+            Color.red(backdropStyle.bottom),
+            Color.green(backdropStyle.bottom),
+            Color.blue(backdropStyle.bottom),
+        )
+
     private inner class LyricAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun getItemViewType(position: Int): Int =
             if (position == 0 || position == lines.size + 1) TYPE_SPACER else TYPE_LINE
@@ -641,6 +684,12 @@ class LyricOverlayView(
             lyricHolder.textView.setTextColor(
                 if (isCurrent) currentLineColor() else contextLineColor(),
             )
+            lyricHolder.textView.setShadowLayer(
+                dp(if (isCurrent) 6 else 4).toFloat(),
+                0f,
+                dp(1).toFloat(),
+                shadowColor(isCurrent),
+            )
         }
 
         override fun getItemCount(): Int = if (lines.isEmpty()) 0 else lines.size + 2
@@ -660,28 +709,26 @@ class LyricOverlayView(
 
     private inner class ResizeGripView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = DRAG_HANDLE_COLOR
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
+        private val path = Path()
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val w = width.toFloat()
-            val h = height.toFloat()
+            paint.color = chromeColor
             paint.strokeWidth = dp(2).toFloat()
-            val gap = dp(5).toFloat()
-            val inset = dp(1).toFloat()
-            for (i in 1..4) {
-                val offset = gap * i
-                canvas.drawLine(
-                    w - offset,
-                    h - inset,
-                    w - inset,
-                    h - offset,
-                    paint,
-                )
+            val x = width.toFloat() - dp(9)
+            val y = height.toFloat() - dp(9)
+            val arm = dp(10).toFloat()
+            path.reset()
+            path.apply {
+                moveTo(x - arm, y)
+                lineTo(x, y)
+                lineTo(x, y - arm)
             }
+            canvas.drawPath(path, paint)
         }
     }
 
@@ -713,16 +760,62 @@ class LyricOverlayView(
         private const val TYPE_LINE = 0
         private const val TYPE_SPACER = 1
 
-        private const val BACKGROUND_TOP_RED = 0x7B
-        private const val BACKGROUND_TOP_GREEN = 0x5B
-        private const val BACKGROUND_TOP_BLUE = 0xB3
-        private const val BACKGROUND_BOTTOM_RED = 0x4B
-        private const val BACKGROUND_BOTTOM_GREEN = 0x2F
-        private const val BACKGROUND_BOTTOM_BLUE = 0x7A
-        private const val BORDER_RED = 0xE0
-        private const val BORDER_GREEN = 0xCD
-        private const val BORDER_BLUE = 0xFF
-
-        private val DRAG_HANDLE_COLOR = Color.argb(220, 0xF1, 0xA5, 0x5C)
     }
+}
+
+/**
+ * Dissolves the oldest context lines into the glass instead of cutting them
+ * off at the panel edge. The layer is local to the overlay window; it never
+ * blurs or modifies the app below.
+ */
+private class FadingRecyclerView(context: Context) : RecyclerView(context) {
+    private val fadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
+    private val fadeHeight = dp(30).toFloat()
+    private var topFadeShader: Shader? = null
+    private var bottomFadeShader: Shader? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val fade = fadeHeight.coerceAtMost(h / 3f)
+        topFadeShader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            fade,
+            Color.BLACK,
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP,
+        )
+        bottomFadeShader = LinearGradient(
+            0f,
+            h - fade,
+            0f,
+            h.toFloat(),
+            Color.TRANSPARENT,
+            Color.BLACK,
+            Shader.TileMode.CLAMP,
+        )
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (width <= 0 || height <= 0) {
+            super.draw(canvas)
+            return
+        }
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val fade = fadeHeight.coerceAtMost(h / 3f)
+        val save = canvas.saveLayer(0f, 0f, w, h, null)
+        super.draw(canvas)
+        fadePaint.shader = topFadeShader
+        canvas.drawRect(0f, 0f, w, fade, fadePaint)
+        fadePaint.shader = bottomFadeShader
+        canvas.drawRect(0f, h - fade, w, h, fadePaint)
+        canvas.restoreToCount(save)
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).roundToInt()
 }

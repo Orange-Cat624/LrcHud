@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.overlay.LyricOverlayView
+import io.github.orangecat624.lrchud.overlay.OverlayGlassStyles
 import io.github.orangecat624.lrchud.overlay.OverlaySettings
 import kotlin.math.roundToInt
 
@@ -89,6 +90,7 @@ class SmoothScrollPreviewActivity : Activity() {
             textAlpha = OverlaySettings.DEFAULT_TEXT_ALPHA,
             backgroundAlpha = OverlaySettings.DEFAULT_BACKGROUND_ALPHA,
             borderWidthDp = OverlaySettings.DEFAULT_BORDER_WIDTH_DP,
+            backdropId = OverlayGlassStyles.DEFAULT_ID,
             showHandles = true,
         )
         val height = (480f * resources.displayMetrics.density).roundToInt()

@@ -24,6 +24,17 @@ The remaining AndroidX and Kotlin dependencies are used as libraries under their
 respective licenses; their full license texts are available from their upstream
 projects.
 
+## LXGW WenKai Lite
+
+- Project: <https://github.com/lxgw/LxgwWenKai-Lite>
+- Bundled file: `LXGWWenKaiLite-Regular.ttf`, version 1.522
+- Bundled at: `app/src/main/res/font/lxgw_wenkai_lite_regular.ttf`
+- Copyright: 2021–2026 LXGW; 2020 The Klee Project Authors
+- License: SIL Open Font License 1.1; the complete notice and license text is in
+  [docs/licenses/LXGW-WenKai-Lite-OFL.txt](docs/licenses/LXGW-WenKai-Lite-OFL.txt)
+- How LrcHud uses it: an optional bundled subtitle typeface in the floating window;
+  it is not modified and is not sold separately
+
 The optional Windows desktop companion, **LrcPress** (幕读字幕工坊), is maintained in a
 separate repository: <https://github.com/Orange-Cat624/LrcPress>.
 It has its own README, credits and third-party notices. It is not part of the

@@ -62,6 +62,7 @@ class OverlayService : Service() {
     private var textAlpha = OverlaySettings.DEFAULT_TEXT_ALPHA
     private var backgroundAlpha = OverlaySettings.DEFAULT_BACKGROUND_ALPHA
     private var borderWidthDp = OverlaySettings.DEFAULT_BORDER_WIDTH_DP
+    private var backdropId = OverlayGlassStyles.DEFAULT_ID
     private var clickThrough = false
     private var panelWidthFraction = OverlaySettings.DEFAULT_PANEL_WIDTH_FRACTION
     private var panelHeightFraction = OverlaySettings.DEFAULT_PANEL_HEIGHT_FRACTION
@@ -400,6 +401,7 @@ class OverlayService : Service() {
         textAlpha = OverlaySettings.textAlpha(this)
         backgroundAlpha = OverlaySettings.backgroundAlpha(this)
         borderWidthDp = OverlaySettings.borderWidthDp(this)
+        backdropId = OverlaySettings.backdropStyle(this)
         clickThrough = OverlaySettings.isClickThrough(this)
         panelWidthFraction = OverlaySettings.panelWidthFraction(this)
         panelHeightFraction = OverlaySettings.panelHeightFraction(this)
@@ -456,6 +458,7 @@ class OverlayService : Service() {
             textAlpha = textAlpha,
             backgroundAlpha = backgroundAlpha,
             borderWidthDp = borderWidthDp,
+            backdropId = backdropId,
             showHandles = showHandles,
         )
     }
