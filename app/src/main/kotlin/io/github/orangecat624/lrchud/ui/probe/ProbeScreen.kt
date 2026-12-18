@@ -261,13 +261,7 @@ private fun DlsiteSessionCard(
                     }
                     InfoRow(
                         "距上次位置更新",
-                        when {
-                            elapsed == null -> "—"
-                            state.playbackState == PlaybackState.STATE_PAUSED ->
-                                "已暂停，位置未变化"
-
-                            else -> formatUpdateAge(elapsed)
-                        },
+                        elapsed?.let { "$it ms" } ?: "—",
                     )
                 }
             }
