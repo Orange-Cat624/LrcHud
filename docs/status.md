@@ -2,13 +2,13 @@
 
 > 更新于 2026-12-18。会话上下文被压缩或换人接手时，先读这份文档，再看 [README](../README.md) 和 [overlay.md](overlay.md)。
 >
-> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕；0.14.2 将开始跟随与悬浮字幕解耦，主界面改为文件信息置顶和居中滚动歌词；0.14.3 波形跟随播放状态律动，关闭实时同步时停驻在当前句；0.15.0 换用用户选定的「呼噜波 · 余晖」图标并发布，正式包已安装到手机。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
+> 界面与体验更新已完成并构建为 0.10.0；0.10.1 已按用户提供的 UI 素材更换桌面图标；0.10.2 修复了锁屏歌词显示（通过独立通知）；0.10.4 在用户反馈 0.10.3 的图标设计后，撤回新设计并修正原橘猫图标的自适应安全区；0.10.5 去掉了左耳罩下的多余耳机线；0.11.0 加入了换行前预滚动与减速缓动的歌词自动跟随；0.12.0 加入作品字幕夹，支持作品文件夹扫描、章节标题自动匹配、手动绑定和作品改名/封面；0.13.0 支持 `.wav.vtt` / `.vtt` 和内容为 WebVTT 的 `.txt`；0.13.1 修复作品字幕夹页面无法拖动、缩放悬浮窗的问题；0.13.2 移除锁屏歌词与 25 分钟息屏自动退出；0.14.0 主界面采用用户选定的「唱片内页」，并加入自动 / 白昼 / 夜间三态应用主题；0.14.1 空状态主按钮改为「选择作品」，作品跟随后主界面也显示并自动跟播匹配字幕；0.14.2 将开始跟随与悬浮字幕解耦，主界面改为文件信息置顶和居中滚动歌词；0.14.3 波形跟随播放状态律动，关闭实时同步时停驻在当前句；0.15.0 换用用户选定的「呼噜波 · 余晖」图标并发布，正式包已安装到手机；0.16.0 自动外观改为按系统时间变化的七段 24 小时色带（纯颜色，无角色插画），正式包已安装到手机。需求范围和取舍见 [ui-refresh.md](ui-refresh.md) 和 [editorial-main/README.md](editorial-main/README.md)。
 
 ## 基本信息
 
 - 应用：幕读（LrcHud），包名 `io.github.orangecat624.lrchud`
 - 仓库：<https://github.com/Orange-Cat624/LrcHud>
-- 当前版本：0.15.0（versionCode 25）
+- 当前版本：0.16.0（versionCode 26）
 - 开发工程路径：`D:\projects\LrcHud`（不要在中文路径下作为主工程构建，JVM 单元测试会出问题）
 - 测试设备：iQOO Neo10（V2425A），Android 16，OriginOS 6
 - 目标播放器：DLsite Sound 2.26.1，包名 `jp.co.eisys.dlsitesound`
@@ -198,14 +198,26 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 .\gradlew.bat --console=plain --no-daemon testDebugUnitTest assembleDebug
 ```
 
-- 当前 73 个 JVM 单元测试通过（0.13.2 删除了 6 个 `ScreenOffAutoExitTimerTest`；审计修复新增 3 个 `WorkLibraryFileTest`；0.14.0 新增 3 个 `ThemeModeTest`）；
+- 当前 78 个 JVM 单元测试通过（0.13.2 删除了 6 个 `ScreenOffAutoExitTimerTest`；审计修复新增 3 个 `WorkLibraryFileTest`；0.14.0 新增 3 个 `ThemeModeTest`；0.15.0 后为 73 个；0.16.0 新增 5 个 `TimeOfDayThemeTest` 并更新 3 个 `ThemeModeTest`）；
 - 2026-12-18 审计修复：`lintDebug` 通过（0 error）；`LyricOverlayView` 改用 API 29+ 的 `LineBreaker` 简单断行常量并保留 API 26 回退；`WorkLibraryStore` 改为同目录临时文件 + fsync + 原子重命名，并在成功写入后更新 `works.json.bak`，主文件损坏时回退读取备份；
 - 0.14.3 的 `assembleDebug`、`assembleRelease` 构建成功；`apksigner verify` 通过，签名证书为 RSA 4096、Subject 为 `CN=Orange-Cat624, OU=LrcHud, O=Orange-Cat624, C=CN`，与 0.10.2 使用同一把发布密钥；
 - 0.15.0 的 `assembleRelease` 构建成功；`apksigner verify` 通过（v2，RSA 4096，证书 SHA-256 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`，与 0.14.3 相同）。正式包 `D:\LrcHud-keys\lrchud-0.15.0-release.apk` 与构建输出字节一致，SHA-256 `F715A1ADFF52A6F169594B61ED994FEE85B59A04ACBBCDC7AF8F3B20ED12021D`；
+- 0.16.0 的 `assembleRelease` 构建成功；`apksigner verify` 通过（v2，RSA 4096，证书 SHA-256 与 0.15.0 相同）。正式包 `D:\LrcHud-keys\lrchud-0.16.0-release.apk` 与构建输出字节一致，SHA-256 `41FE686F06DF128D815D41CDB87169895FFA90FCC39E908F7E910FEAF6381ADB`；
 - 手机已从 debug 0.14.3 切换到正式签名的 0.15.0（versionCode 25，`pkgFlags` 无 `DEBUGGABLE`）。切换前用 `run-as` 把 `files` 与 `shared_prefs` 备份到 `D:\Android\icon-work\lrchud-0.14.3-phone-data-backup.tar`（SHA-256 `A5293F2077A2EF6370EAC467A60390F0768B8B3334B43FC6CE22704CACE2C7D4`）；因为 `uninstall -k` 后仍不能跨签名安装，使用同一把正式密钥签了一个临时可调试包，经 `run-as` 写回备份，再覆盖安装回官方非调试 APK。恢复后作品库仍有 3 个作品，主题、教程状态、悬浮窗设置和封面回来；已补授悬浮窗、`POST_NOTIFICATIONS`，并确认通知使用权监听仍在。系统应用信息页显示新图标和版本 0.15.0；
 - 测试结束后已停止测试服务和测试播放，恢复用户原来的 `overlay.lrc` 与 SharedPreferences，并清理手机上的测试 LRC、测试截图和备份文件；
 - AGP 9.0.1、Gradle 9.1.0、Kotlin 2.3.20、compileSdk/targetSdk 36、minSdk 26；
 - 应用没有申请 `INTERNET` 权限。
+
+### 24 小时自动色带主题（0.16.0，2026-12-18）
+
+- 用户决定不再采用小猫角色与七幕场景插画，改为只做系统时间驱动的色带主题。上一轮未提交的小猫 / 场景概念目录已整体删除；0.16.0 不新增任何人物、角色或场景资源，已定稿的「呼噜波 · 余晖」桌面图标和旧版 UI 中已有的品牌小图保持原样。
+- 0.16.0 新增 `ui/theme/TimeOfDayTheme.kt`：`TimeBand` 将本地时间分成凌晨 00–05、清晨 05–08、上午 08–12、正午 12–13、午后 13–18、傍晚 18–20、夜晚 20–24 七段（边界归入后一段），每段有三色渐变、光晕、强调色和深 / 浅标记。凌晨和夜晚用深色底，其余五段用浅色底；自动浅色带的 `muted` 加深为 `#5B485F`，深色带为 `#D3C5E5`，并逐段加深了 accent 以提高小字和图标在彩色背景上的对比度。
+- `LrcHudTheme` 的 `AUTO` 分支从系统本地时间计算当前段；`rememberMinuteOfDay()` 在每个整分钟刷新，因此跨时段时不需要重启 Activity。`autoColorScheme` 也把设置 / 作品等次级页面的 `background` / `surface` 改成该段中间色；主界面由 `LrcBackdrop` 画三色对角渐变、同色光晕与三条 1dp 细圆环。手动白昼 / 夜间仍使用原来的调色板和原来的背景分支。
+- 设置页「应用外观」说明改为七段色带；`ThemeMode.resolvesDark` 的入参由系统深浅改为本地分钟，手动 `LIGHT` / `DARK` 始终覆盖自动。`darkThemeOverride` 仍可绕过自动调色板（预览用）。精确色值和实现见 [auto-theme.md](auto-theme.md)。
+- 单元测试：新增 `TimeOfDayThemeTest` 5 个，更新 `ThemeModeTest` 3 个；全量 **78 个 JVM 单元测试通过**。`lintDebug` 0 error（36 warning / 9 hint）。`assembleRelease` 成功，签名证书 SHA-256 仍为 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。
+- 正式包复制到 `D:\LrcHud-keys\lrchud-0.16.0-release.apk`：9,369,118 bytes，SHA-256 `41FE686F06DF128D815D41CDB87169895FFA90FCC39E908F7E910FEAF6381ADB`；手机覆盖安装（versionCode 26，`pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`，非 debuggable），数据和主题偏好保留。
+- 真机（iQOO Neo10）从设置将主题由「白昼」切到「自动」后，以系统时区临时平移分别检查了七段画面：`America/Noronha` 得到 02:43 的深靛蓝凌晨，`Europe/Paris` 得到 05:40 的淡紫杏色清晨，`Asia/Dhaka` 得到 10:40 的奶油黄绿上午，上海本地 12:39 的正午暖桃，`Pacific/Noumea` 得到 15:40 的杏色 / 丁香午后，`Pacific/Kiritimati` 得到 18:39 的晚霞粉紫，`America/New_York` 得到 23:40 的星夜紫。每次切换后均恢复 `Asia/Shanghai` 且 `auto_time_zone=1`，未改系统绝对时间；测试结束时手机停在主界面，主题为自动。另保持 Activity 运行从上海时区切到 Kiritimati 并等待下一整分钟，界面自动从正午切到傍晚，验证了无重启的整分钟刷新。
+- 自动外观的实际着色只用到背景、调色板文字层级、主题强调色与状态栏图标；没有新增权限、网络访问、依赖或插画资源。
 
 ## 已知限制与下一步
 
@@ -213,15 +225,15 @@ $env:ANDROID_SDK_ROOT='D:\Android\Sdk'
 
 - 长时间运行稳定性，尤其是进程被系统终止后的恢复；
 - 分屏、自由窗口和复杂多窗口场景；
-- GitHub Release 发布（0.15.0 正式包已构建、校验并安装到手机，尚未创建 GitHub Release）；
+- GitHub Release 发布（0.16.0 正式包已构建、校验并安装到手机，尚未创建 GitHub Release）；
 - 0.15.0 已提供 `<monochrome>` 图层；尚未在多个第三方桌面逐一验证 Android 13+ 系统主题图标的取色效果。
 - 歌词平滑滚动的 debug 预览已验证；真实 DLsite Sound 播放会话下还需重新体验一次，尤其是连续短句、暂停/继续、拖动进度和倍速变化。
 - 作品字幕夹的初始章节匹配、手动绑定/恢复已验证；0.13.1 已修复并真机验证该页的悬浮窗拖动、缩放。尚未在 DLsite Sound 中实际切到下一章看自动切换。作品库当前添加了 3 部真实作品（原有 1 部 12 个 LRC；测试时新增 1 部 VTT-only 7 个字幕、1 部 TXT-as-WebVTT 3 个字幕），其余含字幕作品需要从界面继续添加；尚未逐部验证特殊命名。
 
 下一步建议：
 
-1. 在真实 DLsite Sound 播放中回归一次 0.15.0 的主界面、实时同步和悬浮字幕（本版只改桌面图标与版本号，业务代码未动）；
-2. 如需公开发布，创建 GitHub Release（0.15.0）；
+1. 在真实 DLsite Sound 播放中回归一次 0.16.0 的主界面、实时同步和悬浮字幕，确认自动色带不会遮挡歌词 / 控件；目前是在空状态页和设置页验证的自动色带；
+2. 如需公开发布，创建 GitHub Release（0.16.0）；
 3. 在真实播放中用“下一首”确认作品切章后自动切换，并继续添加、校验其余作品；
 4. 继续处理进程恢复、分屏等已知限制。
 

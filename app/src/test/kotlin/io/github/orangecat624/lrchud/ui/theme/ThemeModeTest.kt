@@ -10,18 +10,19 @@ import org.junit.Test
 class ThemeModeTest {
 
     @Test
-    fun autoFollowsSystemLightAndDark() {
-        assertFalse(ThemeMode.AUTO.resolvesDark(systemDark = false))
-        assertTrue(ThemeMode.AUTO.resolvesDark(systemDark = true))
+    fun autoUsesTimeOfDayBands() {
+        assertTrue(ThemeMode.AUTO.resolvesDark(minuteOfDay = 2 * 60))
+        assertFalse(ThemeMode.AUTO.resolvesDark(minuteOfDay = 7 * 60))
+        assertTrue(ThemeMode.AUTO.resolvesDark(minuteOfDay = 21 * 60))
     }
 
     @Test
-    fun lightOverridesASystemDarkTheme() {
-        assertFalse(ThemeMode.LIGHT.resolvesDark(systemDark = true))
+    fun lightOverridesTheAutomaticNightBand() {
+        assertFalse(ThemeMode.LIGHT.resolvesDark(minuteOfDay = 2 * 60))
     }
 
     @Test
-    fun darkOverridesASystemLightTheme() {
-        assertTrue(ThemeMode.DARK.resolvesDark(systemDark = false))
+    fun darkOverridesTheAutomaticDayBand() {
+        assertTrue(ThemeMode.DARK.resolvesDark(minuteOfDay = 12 * 60))
     }
 }

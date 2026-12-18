@@ -577,6 +577,36 @@ private fun LrcBackdrop(
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier) {
+        val timeBackdrop = palette.timeBackdrop
+        if (timeBackdrop != null) {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(timeBackdrop.top, timeBackdrop.middle, timeBackdrop.bottom),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                ),
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        timeBackdrop.glow.copy(alpha = if (palette.isDark) 0.26f else 0.34f),
+                        timeBackdrop.glow.copy(alpha = 0f),
+                    ),
+                    center = Offset(size.width * 0.95f, size.height * 0.05f),
+                    radius = size.width * 1.05f,
+                ),
+            )
+            val center = Offset(size.width * 1.15f, size.height * 0.06f)
+            repeat(3) { index ->
+                drawCircle(
+                    color = palette.text.copy(alpha = if (palette.isDark) 0.035f else 0.05f),
+                    radius = size.width * (0.44f + 0.07f * index),
+                    center = center,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+            return@Canvas
+        }
         if (palette.isDark) {
             drawRect(color = palette.background)
             drawRect(

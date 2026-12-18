@@ -8,7 +8,6 @@ import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -18,14 +17,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import kotlinx.coroutines.delay
+import java.time.LocalTime
 
 /**
  * Colors that are specific to LrcHud's editorial visual language rather than
@@ -53,6 +58,8 @@ data class LrcHudPalette(
     val themeBorder: Color,
     val surface: Color,
     val error: Color,
+    /** The colour-only backdrop used by the automatic, time-of-day theme. */
+    val timeBackdrop: TimeBackdrop? = null,
 )
 
 private val DarkPalette = LrcHudPalette(
@@ -100,6 +107,26 @@ private val LightPalette = LrcHudPalette(
 )
 
 val LocalLrcHudPalette = staticCompositionLocalOf { DarkPalette }
+
+private fun autoPalette(band: TimeBand): LrcHudPalette {
+    val base = if (band.isDark) DarkPalette else LightPalette
+    return base.copy(
+        isDark = band.isDark,
+        background = band.middle,
+        accent = band.accent,
+        accentStrong = band.accentStrong,
+        active = band.accentStrong,
+        muted = if (band.isDark) Color(0xFFD3C5E5) else Color(0xFF5B485F),
+        faint = if (band.isDark) Color(0xFFB6A4C8) else Color(0xFF705C79),
+        timeBackdrop = TimeBackdrop(band.top, band.middle, band.bottom, band.glow),
+    )
+}
+
+private fun autoColorScheme(band: TimeBand) =
+    (if (band.isDark) DarkColorScheme else LightColorScheme).copy(
+        background = band.middle,
+        surface = band.middle,
+    )
 
 private val LightColorScheme = lightColorScheme(
     primary = Color(0xFF352342),
@@ -192,18 +219,46 @@ fun LrcHudTheme(
 ) {
     val context = LocalContext.current
     val settings = remember(context) { ThemeSettings.get(context) }
-    val systemDark = isSystemInDarkTheme()
-    val darkTheme = darkThemeOverride ?: settings.mode.resolvesDark(systemDark)
-    val palette = if (darkTheme) DarkPalette else LightPalette
+    val followTime = darkThemeOverride == null && settings.mode == ThemeMode.AUTO
+    val minuteOfDay = rememberMinuteOfDay(followTime)
+    val band = TimeOfDayTheme.bandAt(minuteOfDay)
+    val darkTheme = darkThemeOverride ?: settings.mode.resolvesDark(minuteOfDay)
+    val palette = when {
+        followTime -> autoPalette(band)
+        darkTheme -> DarkPalette
+        else -> LightPalette
+    }
+    val colorScheme = when {
+        followTime -> autoColorScheme(band)
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    }
     SystemBarIcons(darkTheme)
 
     CompositionLocalProvider(LocalLrcHudPalette provides palette) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            colorScheme = colorScheme,
             shapes = LrcHudShapes,
             content = content,
         )
     }
+}
+
+@Composable
+private fun rememberMinuteOfDay(running: Boolean): Int {
+    var minuteOfDay by remember {
+        mutableIntStateOf(TimeOfDayTheme.minuteOfDay(LocalTime.now()))
+    }
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        while (true) {
+            val now = LocalTime.now()
+            minuteOfDay = TimeOfDayTheme.minuteOfDay(now)
+            val millisToNextMinute = 60_000L - (now.second * 1_000L + now.nano / 1_000_000L)
+            delay(millisToNextMinute.coerceAtLeast(1L))
+        }
+    }
+    return minuteOfDay
 }
 
 @Composable

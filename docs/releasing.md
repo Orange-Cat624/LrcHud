@@ -62,9 +62,9 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.15.0-release.apk`（SHA-256 `F715A1ADFF52A6F169594B61ED994FEE85B59A04ACBBCDC7AF8F3B20ED12021D`；同目录保留到 0.14.3 为止的正式包）
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.16.0-release.apk`（SHA-256 `41FE686F06DF128D815D41CDB87169895FFA90FCC39E908F7E910FEAF6381ADB`）；同目录保留 0.15.0 等历史正式包
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机已安装正式 0.15.0（versionCode 25），此前为 debug 0.14.3。
+- 当前手机已安装正式 0.16.0（versionCode 26，同签名覆盖安装，数据保留）。0.16.0 是 24 小时自动色带主题，见 [auto-theme.md](auto-theme.md)。
 
 ## 从 debug 切到正式版时保留数据（0.15.0 已用）
 

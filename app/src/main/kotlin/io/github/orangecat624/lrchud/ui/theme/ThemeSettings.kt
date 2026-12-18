@@ -15,8 +15,9 @@ enum class ThemeMode(val label: String) {
     LIGHT("白昼"),
     DARK("夜间");
 
-    fun resolvesDark(systemDark: Boolean): Boolean = when (this) {
-        AUTO -> systemDark
+    /** `minuteOfDay` is only consulted by [AUTO]; the manual choices always win. */
+    fun resolvesDark(minuteOfDay: Int): Boolean = when (this) {
+        AUTO -> TimeOfDayTheme.bandAt(minuteOfDay).isDark
         LIGHT -> false
         DARK -> true
     }

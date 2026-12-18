@@ -132,7 +132,7 @@ fun OverlaySettingsScreen(
 
             SectionTitle("应用外观")
             Text(
-                "「自动」跟随系统白昼 / 夜间。手动选择后以手动为准，主界面的太阳 / 月亮按钮也会切换到这里。",
+                "「自动」按照系统时间在七段 24 小时色带间变化：凌晨深蓝、清晨粉紫、白天暖杏、傍晚霞粉、夜晚星紫。手动选择后以手动为准，主界面的太阳 / 月亮按钮也会切换到这里。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
