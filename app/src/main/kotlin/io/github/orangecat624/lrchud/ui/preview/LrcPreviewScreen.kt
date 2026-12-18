@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -103,6 +104,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.orangecat624.lrchud.PermissionsActivity
 import io.github.orangecat624.lrchud.ProbeActivity
+import io.github.orangecat624.lrchud.CompatibilityActivity
 import io.github.orangecat624.lrchud.R
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
@@ -330,6 +332,9 @@ fun LrcPreviewScreen(
                 onOpenProbe = {
                     context.startActivity(Intent(context, ProbeActivity::class.java))
                 },
+                onOpenCompatibility = {
+                    context.startActivity(Intent(context, CompatibilityActivity::class.java))
+                },
             )
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 val workPreview = activeWorkPreview
@@ -396,8 +401,12 @@ private fun LrcTopBar(
     onOpenPermissions: () -> Unit,
     onOpenTutorial: () -> Unit,
     onOpenProbe: () -> Unit,
+    onOpenCompatibility: () -> Unit,
 ) {
     val context = LocalContext.current
+    val compactHeader = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp() < 380.dp
+    }
     val palette = LocalLrcHudPalette.current
     val themeSettings = remember(context) { ThemeSettings.get(context) }
     var moreOpen by remember { mutableStateOf(false) }
@@ -427,14 +436,17 @@ private fun LrcTopBar(
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.sp,
         )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "LrcHud",
-            color = palette.faint,
-            fontFamily = FontFamily.Serif,
-            fontStyle = FontStyle.Italic,
-            fontSize = 11.sp,
-        )
+        if (!compactHeader) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "LrcHud",
+                color = palette.faint,
+                fontFamily = FontFamily.Serif,
+                fontStyle = FontStyle.Italic,
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
+        }
         Spacer(Modifier.weight(1f))
         TextButton(
             onClick = onOpenPermissions,
@@ -484,6 +496,8 @@ private fun LrcTopBar(
                     fontFamily = FontFamily.Serif,
                     fontSize = 19.sp,
                     letterSpacing = 1.sp,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
             DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
@@ -499,6 +513,13 @@ private fun LrcTopBar(
                     onClick = {
                         moreOpen = false
                         onOpenProbe()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("兼容性检测") },
+                    onClick = {
+                        moreOpen = false
+                        onOpenCompatibility()
                     },
                 )
             }

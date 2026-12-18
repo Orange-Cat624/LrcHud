@@ -168,13 +168,18 @@ fun PermissionsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "部分系统（例如 OriginOS）还有“后台高耗电”“自启动”“后台弹出界面”或“锁屏清理”设置。可以在应用信息或权限管理中检查并允许幕读在后台运行。",
+                        "不同品牌对“悬浮窗”“后台高耗电”“自启动”“后台弹出界面”或“锁屏清理”的叫法与入口不同，例如 OriginOS、HyperOS、One UI、ColorOS、MagicOS 等。可以在应用信息或权限管理中检查并允许幕读在后台运行。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedButton(onClick = { openAppDetailsSettings(context) }) {
                         Text("打开应用信息")
                     }
+                    Text(
+                        "权限检查完成后，可在首页「更多 → 兼容性检测」查看本机系统、屏幕和媒体会话的读取结果，并复制诊断信息。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
