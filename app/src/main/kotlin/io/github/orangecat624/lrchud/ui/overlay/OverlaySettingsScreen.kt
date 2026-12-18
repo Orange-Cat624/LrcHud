@@ -51,10 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.overlay.OverlaySettings
-import io.github.orangecat624.lrchud.ui.navigation.LrcBottomBar
-import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
-import io.github.orangecat624.lrchud.ui.navigation.switchLrcTab
-import io.github.orangecat624.lrchud.ui.preview.LrcBackdrop
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.ThemeMode
 import io.github.orangecat624.lrchud.ui.theme.ThemeSettings
@@ -101,16 +97,9 @@ fun OverlaySettingsScreen(
     var clickThrough by remember { mutableStateOf(OverlaySettings.isClickThrough(context)) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LrcBackdrop(palette, Modifier.matchParentSize())
         Scaffold(
             modifier = modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            bottomBar = {
-                LrcBottomBar(
-                    selected = LrcMainTab.SETTINGS,
-                    onSelect = { tab -> context.switchLrcTab(LrcMainTab.SETTINGS, tab) },
-                )
-            },
             topBar = {
                 TopAppBar(
                     title = { Text("悬浮字幕设置") },

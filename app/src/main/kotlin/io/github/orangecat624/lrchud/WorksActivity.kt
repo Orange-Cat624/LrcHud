@@ -7,12 +7,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
+import io.github.orangecat624.lrchud.ui.navigation.LrcHudApp
+import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
 import io.github.orangecat624.lrchud.ui.theme.LrcHudTheme
-import io.github.orangecat624.lrchud.ui.works.WorksScreen
 
 class WorksActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,12 +17,7 @@ class WorksActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LrcHudTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    WorksScreen(onBack = { finish() })
-                }
+                LrcHudApp(startTab = LrcMainTab.WORKS)
             }
         }
     }

@@ -67,10 +67,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.orangecat624.lrchud.ui.navigation.LrcBottomBar
-import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
-import io.github.orangecat624.lrchud.ui.navigation.switchLrcTab
-import io.github.orangecat624.lrchud.ui.preview.LrcBackdrop
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.works.Work
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
@@ -98,22 +94,14 @@ internal fun WorksBookshelf(
     onManualMatch: (Work) -> Unit,
     onClearManualBinding: (Work) -> Unit,
 ) {
-    val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
     val activeWork = works.firstOrNull { it.id == activeWorkId }
     val shelves = remember(works) { works.chunked(3) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LrcBackdrop(palette, Modifier.matchParentSize())
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            bottomBar = {
-                LrcBottomBar(
-                    selected = LrcMainTab.WORKS,
-                    onSelect = { tab -> context.switchLrcTab(LrcMainTab.WORKS, tab) },
-                )
-            },
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(

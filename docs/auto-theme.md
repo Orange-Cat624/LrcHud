@@ -49,6 +49,8 @@
 
 ## 0.17.0–0.17.1：UI 也跟着主题走
 
+> 0.17.2 已把下面的 Activity 切换方案替换为单 Activity 分页器与有阈值的手势；当前导航以 0.17.2 一节为准，以下保留为 0.17.0–0.17.1 的历史。
+
 ### 底部导航：三个页面共用、常驻、缩紧
 
 - `ui/navigation/LrcNavigation.kt` 现在是三个顶层页面的共用导航：`LrcMainTab`、`LrcBottomBar` 和 `Context.switchLrcTab`。主界面、作品页和设置页都使用同一个 dock；在作品或设置页点「字幕 / 作品 / 设置」都会直接切到对应页面，不会把底部导航留在上一页。**0.17.0 初版中，进入作品页或设置页后底栏会消失，这是 0.17.1 修正的重点。**
@@ -70,6 +72,16 @@
 - `testDebugUnitTest` **78 个通过**；`lintDebug` 0 error（36 warning / 9 hint）；`assembleRelease` 成功，发布证书仍为原 SHA-256 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。
 - 0.17.1（versionCode 28）已同签名覆盖安装到 iQOO Neo10；正式包在 `D:\LrcHud-keys\lrchud-0.17.1-release.apk`，9,385,502 bytes，SHA-256 `44A8FD62BBA8A0E54F2E218E7459187A1DDF7A6FFC9BE3EA0EA8292919A9EE67`。
 - 真机逐项查看：缩小后的 dock 在主界面、作品库和悬浮字幕设置页都可见；按 `字幕 → 作品 → 设置 → 作品 → 字幕` 切换正确，作品页内按系统返回回到主界面；封面无任何 OVERLAY 按钮，「管理」菜单位于封面下方且能展开；0.17.0 的正午、夜间 dock 与书架视觉检查继续通过。测试时区仍为 `Asia/Shanghai`、`auto_time_zone=1`，手机停在主界面、自动主题；未触碰用户作品和封面。
+
+## 0.17.2：有方向的分页过渡与克制的手势
+
+- 三个顶层页面现在都住在**同一个 MainActivity**里：新的 `ui/navigation/LrcHudApp.kt` 用 `HorizontalPager + rememberPagerState` 承载 `字幕(0) / 作品(1) / 设置(2)`。`MainActivity`、`WorksActivity`、`OverlaySettingsActivity` 都只负责把 `startTab`（默认字幕）交给 `LrcHudApp`；不再用 `startActivity` 切换 tab，也不再调用已删除的 `switchLrcTab`。页面各自的 `LrcBackdrop` 和底栏全部移出，改为 `LrcHudApp` 统一绘制一份全屏背景与底栏，滑动时底栏保持不动，渐变也不会在底部接缝处突变。
+- 点导航按钮时调用 `pagerState.animateScrollToPage`，用 `tween(300ms + 额外跨页数 × 80ms, FastOutSlowInEasing)` 平滑滑过去。页面顺序固定，方向自然正确：去序号更大的页面（向右）时新页从**右侧**进入、旧页向左退；去序号更小的页面（向左）时新页从**左侧**进入、旧页向右退。从最右「设置」点「作品」或「字幕」不会再出现反方向的 Activity 入场动画。
+- 横滑改成受控手势：`HorizontalPager(userScrollEnabled = false)`，由同一层的 `pointerInput(detectHorizontalDragGestures)` 接管。手指横向拖动时用 `pagerState.dispatchRawDelta` 让页面**跟着手指走**（最多拉到 80% 一页，绝不会一次跳两页）；松手时拖动距离达到 **88dp**（约 360dp 屏幕宽度的 24%）才进入相邻页面，不足则滑回起始页。**它不看速度**：短促的 57dp 快速轻扫不会触发，只有明确的横向长拖才会切换；到边界（字幕再向右、设置再向左）不移动。垂直滚动、按钮和滑块仍由子控件优先消费，不受影响。
+- 删除了 0.17.1 的 Activity 切换方式。主界面里的返回规则现在是 `BackHandler`：当前页不是起点时用同一分页动画回到 `startTab`（从主界面打开的主机 startTab=字幕，因此作品/设置返回都回到字幕）；在 `startTab` 时 Back 交回系统正常退出/关闭 Activity。从通知打开的 `OverlaySettingsActivity` 也使用 `LrcHudApp(startTab=设置)`，因此设置页仍有完整三 tab 导航，Back 在设置起点按系统行为结束该 Activity。
+- 悬浮字幕的触摸抑制随单 Activity 迁移：`LrcHudApp` 在 `activeTab == SETTINGS` 时用 `LifecycleEventObserver` 注册 `pager-settings` token，只有 Activity 处于 RESUMED 才调用 `OverlayService.setUiTouchSuppressed(..., true)`；切走或 ON_PAUSE 即恢复，移除旧 `OverlaySettingsActivity.onResume/onPause` 的全局 token。这样设置页里仍能正常操作，「作品/字幕」页也不会被误抑制。
+- 验证：78 个 JVM 单元测试通过；`lintDebug` 0 error（36 warning / 9 hint）；`assembleRelease` 成功，签名证书仍为原 SHA-256 `75c2eac6b13db063532a30132fc72363ed596d646a18438e12280e4ab8d26622`。正式包 `D:\LrcHud-keys\lrchud-0.17.2-release.apk`，9,385,502 bytes，SHA-256 `6F1E55467579D5EDB636AF0CDA14EF6DB8384E29E2888C7306C2BC99C8743FB9`；手机同签名覆盖安装为 0.17.2（versionCode 29，`pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]`）。
+- 真机（iQOO Neo10）实测：点底栏「作品」后仍为同一 `MainActivity`，页面侧滑切入；从字幕页慢拖 110px / 600ms 不换页，快速短划 200px / 80ms 也不换页，明确左拖 400px / 300ms 才进入作品，反向 400px / 300ms 回到字幕；横向拖动中截图可见当前页被向左推开、作品页从右侧同步进入（真正的 pager 跟手，而不是松手后才换页）。在设置页拖动最大字号滑块可以把值从 18→23 且页面不会被误切，随后已点回 18 sp 原值；所有测试后作品、封面、时区保持原样，手机停在主界面、自动主题。
 
 ## 已舍弃的方向
 

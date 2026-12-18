@@ -99,7 +99,6 @@ import androidx.core.net.toUri
 import io.github.orangecat624.lrchud.PermissionsActivity
 import io.github.orangecat624.lrchud.ProbeActivity
 import io.github.orangecat624.lrchud.R
-import io.github.orangecat624.lrchud.WorksActivity
 import io.github.orangecat624.lrchud.lrc.LrcDocument
 import io.github.orangecat624.lrchud.lrc.LrcLine
 import io.github.orangecat624.lrchud.lrc.LrcLoadException
@@ -114,9 +113,6 @@ import io.github.orangecat624.lrchud.overlay.OverlayLrcStore
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.SyncedLrcLine
-import io.github.orangecat624.lrchud.ui.navigation.LrcBottomBar
-import io.github.orangecat624.lrchud.ui.navigation.LrcMainTab
-import io.github.orangecat624.lrchud.ui.navigation.switchLrcTab
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.LrcHudPalette
 import io.github.orangecat624.lrchud.ui.theme.ThemeMode
@@ -157,7 +153,10 @@ private data class ActiveWorkPreview(
 )
 
 @Composable
-fun LrcPreviewScreen(modifier: Modifier = Modifier) {
+fun LrcPreviewScreen(
+    modifier: Modifier = Modifier,
+    onOpenWorks: () -> Unit,
+) {
     val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
     var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -278,11 +277,8 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    val openWorks: () -> Unit = {
-        context.startActivity(Intent(context, WorksActivity::class.java))
-    }
-    Box(modifier = modifier.fillMaxSize().background(palette.background)) {
-        LrcBackdrop(palette, Modifier.fillMaxSize())
+    val openWorks: () -> Unit = onOpenWorks
+    Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             LrcTopBar(
                 onOpenPermissions = {
@@ -340,10 +336,6 @@ fun LrcPreviewScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
-            LrcBottomBar(
-                selected = LrcMainTab.SUBTITLES,
-                onSelect = { tab -> context.switchLrcTab(LrcMainTab.SUBTITLES, tab) },
-            )
         }
     }
 

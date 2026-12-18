@@ -3,10 +3,6 @@
 
 package io.github.orangecat624.lrchud.ui.navigation
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,48 +34,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.orangecat624.lrchud.MainActivity
-import io.github.orangecat624.lrchud.OverlaySettingsActivity
 import io.github.orangecat624.lrchud.R
-import io.github.orangecat624.lrchud.WorksActivity
 import io.github.orangecat624.lrchud.ui.theme.LocalLrcHudPalette
 
 enum class LrcMainTab {
     SUBTITLES,
     WORKS,
     SETTINGS,
-}
-
-/**
- * Switches between the three top-level destinations without leaving an
- * ever-growing pile of duplicate Activities behind the bottom dock.
- *
- * The subtitles screen is the root: opening a sibling from there keeps it in
- * the back stack so Back returns home. From Works or Settings the current
- * activity is finished after launching the destination, leaving Main -> tab.
- */
-fun Context.switchLrcTab(from: LrcMainTab, to: LrcMainTab) {
-    if (from == to) return
-    val target = when (to) {
-        LrcMainTab.SUBTITLES -> MainActivity::class.java
-        LrcMainTab.WORKS -> WorksActivity::class.java
-        LrcMainTab.SETTINGS -> OverlaySettingsActivity::class.java
-    }
-    val activity = findActivity() ?: return
-    activity.startActivity(
-        Intent(activity, target).addFlags(
-            Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-        ),
-    )
-    if (from != LrcMainTab.SUBTITLES) {
-        activity.finish()
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 /** Shared bottom dock for the three top-level destinations. */

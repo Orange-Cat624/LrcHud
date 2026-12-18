@@ -62,9 +62,9 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.17.1-release.apk`（SHA-256 `44A8FD62BBA8A0E54F2E218E7459187A1DDF7A6FFC9BE3EA0EA8292919A9EE67`）；同目录保留 0.17.0、0.16.0、0.15.0 等历史正式包
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.17.2-release.apk`（SHA-256 `6F1E55467579D5EDB636AF0CDA14EF6DB8384E29E2888C7306C2BC99C8743FB9`）；同目录保留 0.17.1、0.17.0、0.16.0、0.15.0 等历史正式包
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机已安装正式 0.17.1（versionCode 28，同签名覆盖安装，数据保留）。0.17.1 是三页共用的紧凑导航 dock 与书架式作品库，见 [auto-theme.md](auto-theme.md)。
+- 当前手机已安装正式 0.17.2（versionCode 29，同签名覆盖安装，数据保留）。0.17.2 是单 Activity 的动画分页与受控横滑，见 [auto-theme.md](auto-theme.md)。
 
 ## 从 debug 切到正式版时保留数据（0.15.0 已用）
 
