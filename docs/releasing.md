@@ -62,9 +62,9 @@ adb install app\build\outputs\apk\release\app-release.apk
 - 密钥库：`D:\LrcHud-keys\lrchud-release.jks`
 - 密码和别名备份：`D:\LrcHud-keys\CREDENTIALS.txt`
 - 可复制的备份压缩包：`D:\LrcHud-keys\lrchud-signing-backup.zip`
-- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.18.0-release.apk`（**17,600,134 bytes**，SHA-256 `66368BC346EB59880495D416F4DF0D0D928CB0D608F9461F8773F36C3244C732`）；同目录保留 0.17.3、0.17.2、0.17.1、0.17.0、0.16.0、0.15.0 等历史正式包
+- 已复制的正式包：`D:\LrcHud-keys\lrchud-0.18.1-release.apk`（**17,616,518 bytes**，SHA-256 `7359F82E86A7B0F52D8907B073383A2D21DA0B9926A1FAB450FD47E0FB077E3D`）；同目录保留 0.18.0、0.17.3、0.17.2、0.17.1、0.17.0、0.16.0、0.15.0 等历史正式包
 - 本地 Gradle 签名配置：仓库根目录的 `keystore.properties`
-- 当前手机已安装正式 0.18.0（versionCode 31，同签名覆盖安装，数据保留）。0.18.0 重做悬浮字幕为深色雾面玻璃并加入 16 色、7 种字体和真实预览，见 [overlay.md](overlay.md)。应用体积因内嵌 OFL 霞鹜文楷增至约 17.6 MB。
+- 当前手机已安装正式 0.18.1（versionCode 32，同签名覆盖安装，数据保留）。悬浮字幕仍为 0.18.0 的深色雾面玻璃、16 色与 7 种字体，见 [overlay.md](overlay.md)；0.18.1 仅修正连接测试的完成/重置体验，见 [status.md](status.md)。应用体积因内嵌 OFL 霞鹜文楷约 17.6 MB。
 
 ## 从 debug 切到正式版时保留数据（0.15.0 已用）
 

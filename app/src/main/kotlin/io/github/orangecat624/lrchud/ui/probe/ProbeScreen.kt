@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,8 +49,11 @@ fun ProbeScreen(
 ) {
     val context = LocalContext.current
     var probeState by remember { mutableStateOf(MediaSessionProbeState()) }
+    var polling by remember { mutableStateOf(true) }
+    var completed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(polling) {
+        if (!polling) return@LaunchedEffect
         while (isActive) {
             probeState = readMediaSessionProbe(context)
             delay(PROBE_INTERVAL_MS)
@@ -79,24 +83,89 @@ fun ProbeScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (completed) {
+                ProbeCompletedCard(
+                    onDone = onBack,
+                    onRetest = {
+                        probeState = MediaSessionProbeState()
+                        completed = false
+                        polling = true
+                    },
+                )
+            } else {
+                Text(
+                    text = "这个页面用来验证：幕读能否通过系统的“通知使用权”读取 DLsite Sound 的播放状态和进度。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+
+                NotificationAccessCard(
+                    state = probeState,
+                    onOpenSettings = {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    },
+                )
+                DlsiteSessionCard(
+                    state = probeState,
+                    onConfirm = {
+                        // Clear this run's diagnostic snapshot first, then stop
+                        // sampling. Reopening the page starts a fresh test.
+                        polling = false
+                        completed = true
+                        probeState = MediaSessionProbeState()
+                    },
+                )
+
+                Text(
+                    text = "提示：先在 DLsite Sound 里播放音频，再回到本页查看数据。测试通过后可以确认并重置；重置只清空本页读数，不会停止或修改 DLsite Sound。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProbeCompletedCard(
+    onDone: (() -> Unit)?,
+    onRetest: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("测试通过", style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "这个页面用来验证：幕读能否通过系统的“通知使用权”读取 DLsite Sound 的播放状态和进度。",
+                "通知使用权和 DLsite Sound 的媒体会话都能正常读取。",
                 style = MaterialTheme.typography.bodyMedium,
             )
-
-            NotificationAccessCard(
-                state = probeState,
-                onOpenSettings = {
-                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                },
-            )
-            DlsiteSessionCard(probeState)
-
             Text(
-                text = "提示：先在 DLsite Sound 里播放音频，再回到本页查看数据。",
-                style = MaterialTheme.typography.bodySmall,
+                "本次测试读数已重置，轮询已停止，不会再继续计时。重新打开本页会开始一次新的测试。",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (onDone != null) {
+                Button(
+                    onClick = onDone,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("完成")
+                }
+                OutlinedButton(
+                    onClick = onRetest,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("重新测试")
+                }
+            } else {
+                Button(
+                    onClick = onRetest,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("重新测试")
+                }
+            }
         }
     }
 }
@@ -135,7 +204,10 @@ private fun NotificationAccessCard(
 }
 
 @Composable
-private fun DlsiteSessionCard(state: MediaSessionProbeState) {
+private fun DlsiteSessionCard(
+    state: MediaSessionProbeState,
+    onConfirm: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -183,12 +255,19 @@ private fun DlsiteSessionCard(state: MediaSessionProbeState) {
                         "支持调整倍速",
                         supportsAction(state.actions, PlaybackState.ACTION_SET_PLAYBACK_SPEED),
                     )
+                    val lastUpdate = state.lastPositionUpdateElapsedMs
+                    val elapsed = lastUpdate?.let {
+                        (state.sampledElapsedMs - it).coerceAtLeast(0L)
+                    }
                     InfoRow(
                         "距上次位置更新",
-                        state.lastPositionUpdateElapsedMs?.let { lastUpdate ->
-                            val elapsed = (state.sampledElapsedMs - lastUpdate).coerceAtLeast(0L)
-                            "$elapsed ms"
-                        } ?: "—",
+                        when {
+                            elapsed == null -> "—"
+                            state.playbackState == PlaybackState.STATE_PAUSED ->
+                                "已暂停，位置未变化"
+
+                            else -> formatUpdateAge(elapsed)
+                        },
                     )
                 }
             }
@@ -196,6 +275,20 @@ private fun DlsiteSessionCard(state: MediaSessionProbeState) {
             if (state.notificationAccessGranted && state.error == null) {
                 Text(
                     text = "系统当前活动会话：${state.activeSessionCount} 个，其中 DLsite Sound ${state.dlsiteSessionCount} 个",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (isProbeSuccessful(state)) {
+                HorizontalDivider()
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("测试无误，确认并重置")
+                }
+                Text(
+                    "确认后会清空本次测试读数并停止轮询，不会改动 DLsite Sound 的播放状态。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
