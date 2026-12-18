@@ -78,4 +78,11 @@ adb install app\build\outputs\apk\release\app-release.apk
 6. 重新设置：`adb shell appops set io.github.orangecat624.lrchud SYSTEM_ALERT_WINDOW allow`、`adb shell pm grant io.github.orangecat624.lrchud android.permission.POST_NOTIFICATIONS`；通知使用权监听在重装后仍在，可用 `adb shell settings get secure enabled_notification_listeners` 确认；
 7. 验证：`dumpsys package` 显示 versionName 0.15.0、versionCode 25、`pkgFlags` 不含 `DEBUGGABLE`；作品页仍显示已恢复的 3 个作品。
 
-备份：`D:\Android\icon-work\lrchud-0.14.3-phone-data-backup.tar`（SHA-256 `A5293F2077A2EF6370EAC467A60390F0768B8B3334B43FC6CE22704CACE2C7D4`）。此备份和临时调试过渡包不放进仓库。
+备份：`D:\LrcHud-keys\archive\phone-data-backups\lrchud-0.14.3-phone-data-backup.tar`（SHA-256 `A5293F2077A2EF6370EAC467A60390F0768B8B3334B43FC6CE22704CACE2C7D4`）。此备份和临时调试过渡包不放进仓库。
+
+## 面向用户的文案
+
+- README 只保留产品定位、已实现功能、下载安装、使用注意事项、隐私、限制和相关项目；不写开发阶段、版本进展、未来目标、界面制作过程或内部实现。
+- GitHub Release 标题只写版本号，例如 `v1.20.0`，不要附加宣传式副标题。
+- 每个版本的 Release 只介绍该版本新增的功能、改进和修复的问题，不重复上一版本已有的功能，也不写测试次数、验证流水或发布前整理过程。
+- Release 必须附正式版安装包、适用系统、文件大小和 SHA-256；详细兼容范围可链接 `docs/compatibility.md`。
