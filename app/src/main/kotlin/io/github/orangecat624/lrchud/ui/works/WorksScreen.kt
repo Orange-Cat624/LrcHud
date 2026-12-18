@@ -9,34 +9,20 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,16 +30,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.orangecat624.lrchud.media.readMediaSessionProbe
@@ -211,169 +193,102 @@ fun WorksScreen(onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                ),
-                navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("返回")
+    val stopFollowing: (Work) -> Unit = { work ->
+        context.stopService(Intent(context, OverlayService::class.java))
+        WorkLibraryStore.clearActiveWork(context)
+        activeWorkId = null
+        serviceRunning = false
+        message = "已停止跟随这部作品。"
+    }
+
+    val rescanWork: (Work) -> Unit = { work ->
+        val folderUri = work.folderUri
+        if (folderUri == null) {
+            message = "这个作品没有记录原始文件夹，无法重新扫描。"
+        } else {
+            scope.launch {
+                busy = true
+                message = "正在重新扫描「${work.name.take(24)}」…"
+                try {
+                    val scanned = withContext(Dispatchers.IO) {
+                        scanWorkFolder(context, Uri.parse(folderUri))
                     }
-                },
-                title = {
-                    Text(
-                        text = "作品字幕夹",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                actions = {
-                    TextButton(
-                        onClick = { folderPicker.launch(null) },
-                        enabled = !busy,
-                    ) {
-                        Text("添加作品")
+                    withContext(Dispatchers.IO) {
+                        WorkLibraryStore.updateSubtitles(context, work.id, scanned.subtitles)
                     }
-                },
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-        ) {
-            Text(
-                text = "每个作品可以选一个字幕文件夹；支持 .lrc、.vtt 和内容为 WebVTT 的 .txt，自动匹配 DLsite Sound 当前章节。点“开始跟随”会回到主界面显示匹配字幕；需要悬浮字幕时，在主界面点“显示悬浮字幕”。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (busy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            }
-            message?.let { text ->
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (works.isEmpty() && !busy) {
-                    item {
-                        Text(
-                            text = "还没有作品。点右上角“添加作品”，选择包含 .lrc / .vtt 字幕（或 WebVTT 内容的 .txt）的作品文件夹。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (activeWorkId == work.id && OverlayService.isRunning) {
+                        ContextCompat.startForegroundService(
+                            context,
+                            Intent(context, OverlayService::class.java),
                         )
                     }
-                }
-                items(works, key = { it.id }) { work ->
-                    val isActive = activeWorkId == work.id
-                    WorkCard(
-                        work = work,
-                        isActive = isActive,
-                        isRunning = isActive && serviceRunning,
-                        currentTitle = if (isActive) currentTrackTitle else null,
-                        busy = busy,
-                        onFollow = { followWork(work.id) },
-                        onStop = {
-                            context.stopService(Intent(context, OverlayService::class.java))
-                            WorkLibraryStore.clearActiveWork(context)
-                            activeWorkId = null
-                            serviceRunning = false
-                            message = "已停止跟随这部作品。"
-                        },
-                        onRename = { renameWorkId = work.id },
-                        onChangeCover = {
-                            coverWorkId = work.id
-                            coverPicker.launch(arrayOf("image/*"))
-                        },
-                        onRescan = {
-                            val folderUri = work.folderUri
-                            if (folderUri == null) {
-                                message = "这个作品没有记录原始文件夹，无法重新扫描。"
-                            } else {
-                                scope.launch {
-                                    busy = true
-                                    message = "正在重新扫描「${work.name.take(24)}」…"
-                                    try {
-                                        val scanned = withContext(Dispatchers.IO) {
-                                            scanWorkFolder(context, Uri.parse(folderUri))
-                                        }
-                                        withContext(Dispatchers.IO) {
-                                            WorkLibraryStore.updateSubtitles(context, work.id, scanned.subtitles)
-                                        }
-                                        if (activeWorkId == work.id && OverlayService.isRunning) {
-                                            ContextCompat.startForegroundService(
-                                                context,
-                                                Intent(context, OverlayService::class.java),
-                                            )
-                                        }
-                                        reloadWorks()
-                                        message = buildString {
-                                            append("重新扫描完成：找到 ${scanned.subtitles.size} 个字幕")
-                                            if (scanned.skippedSubtitleCount > 0) {
-                                                append("，跳过 ${scanned.skippedSubtitleCount} 个无法读取的文件")
-                                            }
-                                        }
-                                    } catch (e: WorkScanException) {
-                                        message = e.message ?: "无法重新扫描这个文件夹"
-                                    } catch (e: Exception) {
-                                        message = "重新扫描失败：${e.message ?: e.javaClass.simpleName}"
-                                    } finally {
-                                        busy = false
-                                    }
-                                }
-                            }
-                        },
-                        onDelete = { deleteWorkId = work.id },
-                        onManualMatch = {
-                            if (currentTrackTitle != null) manualBindWorkId = work.id
-                        },
-                        onClearManualBinding = {
-                            val title = currentTrackTitle
-                            if (title != null) {
-                                scope.launch {
-                                    busy = true
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            WorkLibraryStore.clearManualBinding(
-                                                context,
-                                                work.id,
-                                                WorkSubtitleMatcher.bindingKey(title),
-                                            )
-                                        }
-                                        if (OverlayService.isRunning && activeWorkId == work.id) {
-                                            ContextCompat.startForegroundService(
-                                                context,
-                                                Intent(context, OverlayService::class.java),
-                                            )
-                                        }
-                                        reloadWorks()
-                                        message = "已恢复这首曲目的自动匹配。"
-                                    } finally {
-                                        busy = false
-                                    }
-                                }
-                            }
-                        },
-                    )
+                    reloadWorks()
+                    message = buildString {
+                        append("重新扫描完成：找到 ${scanned.subtitles.size} 个字幕")
+                        if (scanned.skippedSubtitleCount > 0) {
+                            append("，跳过 ${scanned.skippedSubtitleCount} 个无法读取的文件")
+                        }
+                    }
+                } catch (e: WorkScanException) {
+                    message = e.message ?: "无法重新扫描这个文件夹"
+                } catch (e: Exception) {
+                    message = "重新扫描失败：${e.message ?: e.javaClass.simpleName}"
+                } finally {
+                    busy = false
                 }
             }
         }
     }
 
+    val clearManualBinding: (Work) -> Unit = { work ->
+        val title = currentTrackTitle
+        if (title != null) {
+            scope.launch {
+                busy = true
+                try {
+                    withContext(Dispatchers.IO) {
+                        WorkLibraryStore.clearManualBinding(
+                            context,
+                            work.id,
+                            WorkSubtitleMatcher.bindingKey(title),
+                        )
+                    }
+                    if (OverlayService.isRunning && activeWorkId == work.id) {
+                        ContextCompat.startForegroundService(
+                            context,
+                            Intent(context, OverlayService::class.java),
+                        )
+                    }
+                    reloadWorks()
+                    message = "已恢复这首曲目的自动匹配。"
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    WorksBookshelf(
+        works = works,
+        activeWorkId = activeWorkId,
+        serviceRunning = serviceRunning,
+        currentTitle = currentTrackTitle,
+        busy = busy,
+        message = message,
+        onBack = onBack,
+        onAdd = { folderPicker.launch(null) },
+        onFollow = { work -> followWork(work.id) },
+        onStop = stopFollowing,
+        onRename = { work -> renameWorkId = work.id },
+        onChangeCover = { work ->
+            coverWorkId = work.id
+            coverPicker.launch(arrayOf("image/*"))
+        },
+        onRescan = rescanWork,
+        onDelete = { work -> deleteWorkId = work.id },
+        onManualMatch = { work -> if (currentTrackTitle != null) manualBindWorkId = work.id },
+        onClearManualBinding = clearManualBinding,
+    )
     val renameWork = works.firstOrNull { it.id == renameWorkId }
     if (renameWork != null) {
         RenameWorkDialog(
@@ -477,165 +392,6 @@ fun WorksScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun WorkCard(
-    work: Work,
-    isActive: Boolean,
-    isRunning: Boolean,
-    currentTitle: String?,
-    busy: Boolean,
-    onFollow: () -> Unit,
-    onStop: () -> Unit,
-    onRename: () -> Unit,
-    onChangeCover: () -> Unit,
-    onRescan: () -> Unit,
-    onDelete: () -> Unit,
-    onManualMatch: () -> Unit,
-    onClearManualBinding: () -> Unit,
-) {
-    val matched = if (isActive) WorkSubtitleMatcher.match(currentTitle, work) else null
-    val bindingKey = currentTitle?.takeIf { it.isNotBlank() }?.let(WorkSubtitleMatcher::bindingKey)
-    val hasManualBinding = bindingKey != null && work.manualBindings.containsKey(bindingKey)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActive) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                WorkCover(work = work, size = 64.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = work.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = buildString {
-                            append("${work.subtitles.size} 个字幕")
-                            if (isActive) {
-                                append(" · 当前作品")
-                                if (isRunning) append(" · 悬浮字幕已开启")
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Button(onClick = if (isActive) onStop else onFollow, enabled = !busy) {
-                    Text(if (isActive) "停止跟随" else "开始跟随")
-                }
-            }
-            if (isActive) {
-                if (currentTitle == null) {
-                    Text(
-                        text = "等待 DLsite Sound 播放…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(
-                        text = "当前曲目：$currentTitle",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = when {
-                            matched == null -> "未匹配到字幕，可以手动指定一次。"
-                            hasManualBinding -> "已手动匹配：${matched.fileName}"
-                            else -> "已匹配：${matched.fileName}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (matched == null) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(
-                            onClick = onManualMatch,
-                            enabled = !busy,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        ) { Text(if (matched == null) "手动匹配" else "更改手动匹配") }
-                        if (hasManualBinding) {
-                            TextButton(
-                                onClick = onClearManualBinding,
-                                enabled = !busy,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            ) { Text("恢复自动匹配") }
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onRename, enabled = !busy) { Text("改名") }
-                TextButton(onClick = onChangeCover, enabled = !busy) { Text("换封面") }
-                TextButton(onClick = onRescan, enabled = !busy) { Text("重新扫描") }
-                TextButton(onClick = onDelete, enabled = !busy) { Text("删除") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun WorkCover(work: Work, size: Dp) {
-    val context = LocalContext.current
-    var bitmap by remember(work.coverFile) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(work.coverFile) {
-        bitmap = withContext(Dispatchers.IO) {
-            val file = work.coverFile?.let { WorkLibraryStore.coverFile(context, it) } ?: return@withContext null
-            loadCoverBitmap(file, 256)
-        }
-    }
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        val cover = bitmap
-        if (cover != null) {
-            Image(
-                bitmap = cover,
-                contentDescription = "${work.name} 封面",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                text = work.name.firstOrNull()?.toString() ?: "幕",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
-}
-
-@Composable
 private fun RenameWorkDialog(work: Work, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember(work.id) { mutableStateOf(work.name) }
     AlertDialog(
@@ -730,7 +486,7 @@ private fun readBytesLimited(context: Context, uri: Uri, limit: Int): ByteArray 
     }
 }
 
-private fun loadCoverBitmap(file: File, targetPx: Int): ImageBitmap? {
+internal fun loadCoverBitmap(file: File, targetPx: Int): ImageBitmap? {
     return runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)

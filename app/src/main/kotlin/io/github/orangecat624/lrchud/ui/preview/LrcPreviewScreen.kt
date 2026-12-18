@@ -70,6 +70,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -495,16 +496,32 @@ private fun LrcBottomBar(
     onSelect: (LrcMainTab) -> Unit,
 ) {
     val palette = LocalLrcHudPalette.current
-    Column(
+    val dockShape = RoundedCornerShape(30.dp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.navBackground)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceAround,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .shadow(14.dp, dockShape)
+                .clip(dockShape)
+                .background(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            palette.surface.copy(alpha = 0.90f),
+                            palette.surface.copy(alpha = 0.72f),
+                        ),
+                    ),
+                    shape = dockShape,
+                )
+                .border(1.dp, palette.themeBorder, dockShape)
+                .padding(5.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LrcBottomItem(
@@ -512,18 +529,21 @@ private fun LrcBottomBar(
                 iconRes = R.drawable.ic_nav_subtitles,
                 selected = selected == LrcMainTab.SUBTITLES,
                 onClick = { onSelect(LrcMainTab.SUBTITLES) },
+                modifier = Modifier.weight(1f),
             )
             LrcBottomItem(
                 label = "作品",
                 iconRes = R.drawable.ic_nav_works,
                 selected = selected == LrcMainTab.WORKS,
                 onClick = { onSelect(LrcMainTab.WORKS) },
+                modifier = Modifier.weight(1f),
             )
             LrcBottomItem(
                 label = "设置",
                 iconRes = R.drawable.ic_nav_settings,
                 selected = selected == LrcMainTab.SETTINGS,
                 onClick = { onSelect(LrcMainTab.SETTINGS) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -535,44 +555,47 @@ private fun LrcBottomItem(
     iconRes: Int,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalLrcHudPalette.current
+    val itemShape = RoundedCornerShape(25.dp)
+    val background by animateColorAsState(
+        targetValue = if (selected) palette.accentStrong else Color.Transparent,
+        label = "bottomDockItemBackground",
+    )
+    val foreground by animateColorAsState(
+        targetValue = if (selected) palette.buttonContent else palette.muted,
+        label = "bottomDockItemContent",
+    )
     Box(
-        modifier = Modifier
-            .width(86.dp)
-            .height(48.dp)
+        modifier = modifier
+            .height(50.dp)
+            .clip(itemShape)
+            .background(background, itemShape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .width(18.dp)
-                    .height(2.dp)
-                    .background(palette.active, RoundedCornerShape(2.dp)),
-            )
-        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = if (selected) palette.active else palette.faint,
+                tint = foreground,
                 modifier = Modifier.size(20.dp),
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = label,
-                color = if (selected) palette.active else palette.faint,
+                color = foreground,
                 fontSize = 10.sp,
                 letterSpacing = 0.8.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )
         }
     }
 }
 
 @Composable
-private fun LrcBackdrop(
+internal fun LrcBackdrop(
     palette: LrcHudPalette,
     modifier: Modifier = Modifier,
 ) {
