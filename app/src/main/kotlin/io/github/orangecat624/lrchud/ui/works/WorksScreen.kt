@@ -63,6 +63,12 @@ import java.util.Locale
 import java.util.UUID
 
 private const val MAX_COVER_BYTES = 8 * 1024 * 1024
+internal const val WORKS_NOTICE_VISIBLE_MS = 5_000L
+
+internal data class WorksNotice(
+    val id: Long,
+    val text: String,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +82,8 @@ fun WorksScreen(onBack: () -> Unit) {
     var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
     var currentTrackTitle by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<WorksNotice?>(null) }
+    var noticeSerial by remember { mutableStateOf(0L) }
     var renameWorkId by rememberSaveable { mutableStateOf<String?>(null) }
     var coverWorkId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteWorkId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -92,6 +99,20 @@ fun WorksScreen(onBack: () -> Unit) {
             activeWorkId = WorkLibraryStore.activeWorkId(context)
             serviceRunning = OverlayService.isRunning
         }
+    }
+
+    fun showNotice(text: String) {
+        noticeSerial += 1
+        notice = WorksNotice(id = noticeSerial, text = text)
+    }
+
+    // The notice used to be plain remembered state with no owner for clearing
+    // it. Give every notice an id so a replacement restarts the full display
+    // interval, and only the currently visible notice may clear itself.
+    LaunchedEffect(notice?.id) {
+        val shown = notice ?: return@LaunchedEffect
+        delay(WORKS_NOTICE_VISIBLE_MS)
+        if (notice?.id == shown.id) notice = null
     }
 
     LaunchedEffect(pageActive) {
@@ -119,7 +140,7 @@ fun WorksScreen(onBack: () -> Unit) {
             }
             onBack()
         } catch (e: Exception) {
-            message = "开始跟随失败：${e.message ?: e.javaClass.simpleName}"
+            showNotice("开始跟随失败：${e.message ?: e.javaClass.simpleName}")
         }
     }
 
@@ -137,7 +158,7 @@ fun WorksScreen(onBack: () -> Unit) {
             }
             scope.launch {
                 busy = true
-                message = "正在扫描字幕文件夹…"
+                showNotice("正在扫描字幕文件夹…")
                 try {
                     val scanned = withContext(Dispatchers.IO) {
                         scanWorkFolder(context, uri) { !scope.isActive }
@@ -151,18 +172,18 @@ fun WorksScreen(onBack: () -> Unit) {
                     )
                     withContext(Dispatchers.IO) { WorkLibraryStore.upsert(context, work) }
                     reloadWorks()
-                    message = buildString {
+                    showNotice(buildString {
                         append("已添加「${scanned.name.take(28)}」：找到 ${scanned.subtitles.size} 个字幕")
                         if (scanned.skippedSubtitleCount > 0) {
                             append("，跳过 ${scanned.skippedSubtitleCount} 个无法解析的字幕文件")
                         }
-                    }
+                    })
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: WorkScanException) {
-                    message = e.message ?: "无法读取这个文件夹"
+                    showNotice(e.message ?: "无法读取这个文件夹")
                 } catch (e: Exception) {
-                    message = "扫描失败：${e.message ?: e.javaClass.simpleName}"
+                    showNotice("扫描失败：${e.message ?: e.javaClass.simpleName}")
                 } finally {
                     busy = false
                 }
@@ -195,17 +216,17 @@ fun WorksScreen(onBack: () -> Unit) {
                     }
                     if (applied.applied) {
                         reloadWorks()
-                        message = "封面已更新。"
+                        showNotice("封面已更新。")
                     } else {
                         withContext(Dispatchers.IO) {
                             WorkLibraryStore.deleteCover(context, coverFile)
                         }
-                        message = "这部作品已不存在，未更新封面。"
+                        showNotice("这部作品已不存在，未更新封面。")
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = "更换封面失败：${e.message ?: e.javaClass.simpleName}"
+                    showNotice("更换封面失败：${e.message ?: e.javaClass.simpleName}")
                 } finally {
                     busy = false
                 }
@@ -218,17 +239,17 @@ fun WorksScreen(onBack: () -> Unit) {
         WorkLibraryStore.clearActiveWork(context)
         activeWorkId = null
         serviceRunning = false
-        message = "已停止跟随这部作品。"
+        showNotice("已停止跟随这部作品。")
     }
 
     val rescanWork: (Work) -> Unit = { work ->
         val folderUri = work.folderUri
         if (folderUri == null) {
-            message = "这个作品没有记录原始文件夹，无法重新扫描。"
+            showNotice("这个作品没有记录原始文件夹，无法重新扫描。")
         } else {
             scope.launch {
                 busy = true
-                message = "正在重新扫描「${work.name.take(24)}」…"
+                showNotice("正在重新扫描「${work.name.take(24)}」…")
                 try {
                     val scanned = withContext(Dispatchers.IO) {
                         scanWorkFolder(context, Uri.parse(folderUri)) { !scope.isActive }
@@ -248,18 +269,18 @@ fun WorksScreen(onBack: () -> Unit) {
                         )
                     }
                     reloadWorks()
-                    message = buildString {
+                    showNotice(buildString {
                         append("重新扫描完成：找到 ${scanned.subtitles.size} 个字幕")
                         if (scanned.skippedSubtitleCount > 0) {
                             append("，跳过 ${scanned.skippedSubtitleCount} 个无法读取的文件")
                         }
-                    }
+                    })
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: WorkScanException) {
-                    message = e.message ?: "无法重新扫描这个文件夹"
+                    showNotice(e.message ?: "无法重新扫描这个文件夹")
                 } catch (e: Exception) {
-                    message = "重新扫描失败：${e.message ?: e.javaClass.simpleName}"
+                    showNotice("重新扫描失败：${e.message ?: e.javaClass.simpleName}")
                 } finally {
                     busy = false
                 }
@@ -287,11 +308,11 @@ fun WorksScreen(onBack: () -> Unit) {
                         )
                     }
                     reloadWorks()
-                    message = "已恢复这首曲目的自动匹配。"
+                    showNotice("已恢复这首曲目的自动匹配。")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    message = "恢复自动匹配失败：${e.message ?: e.javaClass.simpleName}"
+                    showNotice("恢复自动匹配失败：${e.message ?: e.javaClass.simpleName}")
                 } finally {
                     busy = false
                 }
@@ -305,7 +326,7 @@ fun WorksScreen(onBack: () -> Unit) {
         serviceRunning = serviceRunning,
         currentTitle = currentTrackTitle,
         busy = busy,
-        message = message,
+        notice = notice,
         onBack = onBack,
         onAdd = { folderPicker.launch(null) },
         onFollow = { work -> followWork(work.id) },
@@ -334,14 +355,14 @@ fun WorksScreen(onBack: () -> Unit) {
                         }
                         if (renamed) {
                             reloadWorks()
-                            message = "作品名称已更新。"
+                            showNotice("作品名称已更新。")
                         } else {
-                            message = "这部作品已不存在，未改名。"
+                            showNotice("这部作品已不存在，未改名。")
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        message = "作品改名失败：${e.message ?: e.javaClass.simpleName}"
+                        showNotice("作品改名失败：${e.message ?: e.javaClass.simpleName}")
                     } finally {
                         busy = false
                         renameWorkId = null
@@ -373,11 +394,11 @@ fun WorksScreen(onBack: () -> Unit) {
                                 }
                                 withContext(Dispatchers.IO) { WorkLibraryStore.delete(context, deleteWork.id) }
                                 reloadWorks()
-                                message = "已删除作品字幕夹；原始文件夹未改动。"
+                                showNotice("已删除作品字幕夹；原始文件夹未改动。")
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                message = "删除作品失败：${e.message ?: e.javaClass.simpleName}"
+                                showNotice("删除作品失败：${e.message ?: e.javaClass.simpleName}")
                             } finally {
                                 busy = false
                                 deleteWorkId = null
@@ -418,11 +439,11 @@ fun WorksScreen(onBack: () -> Unit) {
                             )
                         }
                         reloadWorks()
-                        message = "已记住这首曲目的手动匹配：${subtitle.fileName}"
+                        showNotice("已记住这首曲目的手动匹配：${subtitle.fileName}")
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        message = "保存手动匹配失败：${e.message ?: e.javaClass.simpleName}"
+                        showNotice("保存手动匹配失败：${e.message ?: e.javaClass.simpleName}")
                     } finally {
                         busy = false
                         manualBindWorkId = null

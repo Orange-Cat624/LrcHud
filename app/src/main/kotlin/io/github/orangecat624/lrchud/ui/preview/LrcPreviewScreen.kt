@@ -15,9 +15,12 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -858,6 +861,22 @@ private fun LrcLoadedContent(
     var mediaState by remember { mutableStateOf<MediaSessionProbeState?>(null) }
     var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
     var message by remember { mutableStateOf<String?>(null) }
+    var messageSerial by remember { mutableStateOf(0L) }
+    var visibleMessage by remember { mutableStateOf("") }
+
+    fun showMessage(text: String) {
+        messageSerial += 1
+        message = text
+    }
+
+    LaunchedEffect(messageSerial) {
+        if (messageSerial == 0L) return@LaunchedEffect
+        delay(5_000L)
+        message = null
+    }
+    LaunchedEffect(message) {
+        if (message != null) visibleMessage = message.orEmpty()
+    }
 
     LaunchedEffect(liveSyncEnabled, pageActive) {
         if (!liveSyncEnabled || !pageActive) {
@@ -901,11 +920,11 @@ private fun LrcLoadedContent(
                 false
             }
             serviceRunning = if (started) true else OverlayService.isRunning
-            message = if (started) {
+            showMessage(if (started) {
                 successMessage
             } else {
                 "无法启动悬浮字幕，请检查存储空间或系统权限后重试。"
-            }
+            })
         }
     }
 
@@ -945,16 +964,16 @@ private fun LrcLoadedContent(
         if (serviceRunning) {
             context.stopService(Intent(context, OverlayService::class.java))
             serviceRunning = false
-            message = "已停止悬浮字幕。"
+            showMessage("已停止悬浮字幕。")
         } else {
             when {
                 !Settings.canDrawOverlays(context) -> {
-                    message = "请先允许“显示在其他应用上层”。"
+                    showMessage("请先允许“显示在其他应用上层”。")
                     openOverlaySettings(context)
                 }
 
                 !hasNotificationAccess(context) -> {
-                    message = "请先开启通知使用权。"
+                    showMessage("请先开启通知使用权。")
                     openNotificationAccessSettings(context)
                 }
 
@@ -1152,10 +1171,14 @@ private fun LrcLoadedContent(
                     running = serviceRunning,
                     onClick = overlayClick,
                 )
-                message?.let { text ->
+                AnimatedVisibility(
+                    visible = message != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(450)),
+                ) {
                     Spacer(Modifier.height(7.dp))
                     Text(
-                        text = text,
+                        text = visibleMessage,
                         color = palette.muted,
                         fontSize = 10.5.sp,
                         lineHeight = 15.sp,

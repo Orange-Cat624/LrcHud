@@ -57,6 +57,7 @@ class OverlayService : Service() {
     private var workMode = false
     private var activeWork: Work? = null
     private var activeWorkSubtitlePath: String? = null
+    private var awaitingSubtitle = false
     private var lastWorkTrackKey: String? = null
     private var resizeInProgress = false
     private var destroyed = false
@@ -273,6 +274,7 @@ class OverlayService : Service() {
         workMode = false
         activeWork = null
         activeWorkSubtitlePath = null
+        awaitingSubtitle = false
         lastWorkTrackKey = null
         overlayLineIndex = -1
         overlayVisible = false
@@ -373,6 +375,7 @@ class OverlayService : Service() {
                         activeWork = result.work
                         document = null
                         activeWorkSubtitlePath = null
+                        awaitingSubtitle = false
                         lastWorkTrackKey = null
                         overlayLineIndex = -1
                         overlayView?.setLines(emptyList())
@@ -406,8 +409,8 @@ class OverlayService : Service() {
         documentGeneration++
         document = null
         activeWorkSubtitlePath = null
+        awaitingSubtitle = false
         overlayLineIndex = -1
-        overlayVisible = false
         overlayView?.setLines(emptyList())
     }
 
@@ -666,15 +669,29 @@ class OverlayService : Service() {
         val snapshot = playbackSnapshot
         val currentDocument = document
 
-        if (currentDocument == null ||
-            snapshot == null ||
+        if (snapshot == null ||
             snapshot.positionMs < 0L ||
-            !isDisplayableState(snapshot.state)
+            !isDisplayableState(snapshot.state) ||
+            !shouldShowOverlayWindow(
+                hasDisplayablePlayback = true,
+                hasDocument = currentDocument != null,
+                awaitingSubtitle = awaitingSubtitle,
+            )
         ) {
             overlayVisible = false
             overlayLineIndex = -1
+            view.setCurrentLine(index = -1)
             hideOverlay(view)
             return
+        }
+
+        // A loaded document with no currently-spoken line is still an active
+        // overlay: keep the window attached and show an empty text area.
+        // Only content changes below; never toggle the window to GONE for an
+        // intro, an ambient-only passage, or a pending chapter parse.
+        overlayVisible = true
+        if (view.visibility != View.VISIBLE) {
+            view.visibility = View.VISIBLE
         }
 
         val positionMs = PlaybackPositionCalculator.extrapolatedPositionMs(
@@ -685,19 +702,27 @@ class OverlayService : Service() {
             nowElapsedMs = SystemClock.elapsedRealtime(),
             durationMs = snapshot.durationMs,
         )
-        val syncedLine = LrcSynchronizer.currentLine(currentDocument, positionMs)
-        if (syncedLine == null || syncedLine.line.text.isEmpty()) {
-            overlayVisible = false
+        if (currentDocument == null || awaitingSubtitle) {
             overlayLineIndex = -1
-            hideOverlay(view)
+            view.setCurrentLine(
+                index = -1,
+                isPlaying = snapshot.state == PlaybackState.STATE_PLAYING,
+                nextLineInMs = null,
+            )
+            return
+        }
+        val syncedLine = LrcSynchronizer.currentLine(currentDocument, positionMs)
+        if (syncedLine == null || syncedLine.line.text.isBlank()) {
+            overlayLineIndex = -1
+            view.setCurrentLine(
+                index = -1,
+                isPlaying = snapshot.state == PlaybackState.STATE_PLAYING,
+                nextLineInMs = null,
+            )
             return
         }
 
-        overlayVisible = true
         overlayLineIndex = syncedLine.lineIndex
-        if (view.visibility != View.VISIBLE) {
-            view.visibility = View.VISIBLE
-        }
         val nextLine = currentDocument.lines.getOrNull(syncedLine.lineIndex + 1)
         val nextLineInMs = if (nextLine != null && nextLine.text.isNotEmpty()) {
             (nextLine.timeMs - (positionMs + currentDocument.offsetMs)).coerceAtLeast(0L)
@@ -720,7 +745,11 @@ class OverlayService : Service() {
         val work = activeWork ?: return
         val title = snapshot?.title?.trim()?.takeIf { it.isNotEmpty() }
         if (title == null) {
-            if (lastWorkTrackKey != null || document != null || activeWorkSubtitlePath != null) {
+            if (lastWorkTrackKey != null ||
+                document != null ||
+                activeWorkSubtitlePath != null ||
+                awaitingSubtitle
+            ) {
                 lastWorkTrackKey = null
                 clearWorkDocument()
                 wakeOverlayTicker()
@@ -734,11 +763,13 @@ class OverlayService : Service() {
         val subtitle = WorkSubtitleMatcher.match(title, work)
         clearWorkDocument()
         if (subtitle == null) {
+            awaitingSubtitle = false
             return
         }
         val generation = documentGeneration
         val text = subtitle.text
         val relativePath = subtitle.relativePath
+        awaitingSubtitle = true
         worker.execute {
             val parsed = runCatching { SubtitleParser.parseDocument(text) }.getOrNull()
             mainHandler.post {
@@ -749,13 +780,14 @@ class OverlayService : Service() {
                 ) {
                     return@post
                 }
+                awaitingSubtitle = false
                 if (parsed != null && parsed.lines.isNotEmpty()) {
                     document = parsed
                     activeWorkSubtitlePath = relativePath
                     overlayLineIndex = -1
                     overlayView?.setLines(parsed.lines)
-                    wakeOverlayTicker()
                 }
+                wakeOverlayTicker()
             }
         }
     }

@@ -3,11 +3,16 @@
 
 package io.github.orangecat624.lrchud.ui.works
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -82,7 +88,7 @@ internal fun WorksBookshelf(
     serviceRunning: Boolean,
     currentTitle: String?,
     busy: Boolean,
-    message: String?,
+    notice: WorksNotice?,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onFollow: (Work) -> Unit,
@@ -97,6 +103,11 @@ internal fun WorksBookshelf(
     val palette = LocalLrcHudPalette.current
     val activeWork = works.firstOrNull { it.id == activeWorkId }
     val shelves = remember(works) { works.chunked(3) }
+    var previewWorkId by remember { mutableStateOf<String?>(null) }
+    var noticeText by remember { mutableStateOf("") }
+    LaunchedEffect(notice?.id) {
+        if (notice != null) noticeText = notice.text
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -199,7 +210,11 @@ internal fun WorksBookshelf(
                         trackColor = palette.line,
                     )
                 }
-                if (message != null) {
+                AnimatedVisibility(
+                    visible = notice != null,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(450)),
+                ) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -210,7 +225,7 @@ internal fun WorksBookshelf(
                         border = BorderStroke(1.dp, palette.themeBorder),
                     ) {
                         Text(
-                            text = message,
+                            text = noticeText,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.text,
@@ -252,11 +267,12 @@ internal fun WorksBookshelf(
                                 onChangeCover = onChangeCover,
                                 onRescan = onRescan,
                                 onDelete = onDelete,
+                                onCoverClick = { previewWorkId = it.id },
                             )
                         }
                         item(key = "shelf-hint") {
                             Text(
-                                text = "点作品下方的「管理」\n可改名、换封面、重新扫描或删除。",
+                                text = "轻点封面可查看完整大图；点作品下方的「管理」\n可改名、换封面、重新扫描或删除。",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 18.dp),
@@ -269,6 +285,13 @@ internal fun WorksBookshelf(
                     }
                 }
             }
+        }
+        val previewWork = previewWorkId?.let { id -> works.firstOrNull { it.id == id } }
+        if (previewWork != null) {
+            CoverPreviewOverlay(
+                work = previewWork,
+                onDismiss = { previewWorkId = null },
+            )
         }
     }
 }
@@ -284,6 +307,7 @@ private fun ShelfRow(
     onChangeCover: (Work) -> Unit,
     onRescan: (Work) -> Unit,
     onDelete: (Work) -> Unit,
+    onCoverClick: (Work) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -304,6 +328,7 @@ private fun ShelfRow(
                     onChangeCover = { onChangeCover(work) },
                     onRescan = { onRescan(work) },
                     onDelete = { onDelete(work) },
+                    onCoverClick = { onCoverClick(work) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -327,6 +352,7 @@ private fun ShelfBook(
     onChangeCover: () -> Unit,
     onRescan: () -> Unit,
     onDelete: () -> Unit,
+    onCoverClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalLrcHudPalette.current
@@ -337,7 +363,11 @@ private fun ShelfBook(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            BookshelfCover(work = work, modifier = Modifier.fillMaxWidth())
+            BookshelfCover(
+                work = work,
+                onClick = onCoverClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (isActive) {
                 Box(
                     modifier = Modifier
@@ -449,7 +479,7 @@ private fun ShelfBook(
 }
 
 @Composable
-private fun BookshelfCover(work: Work, modifier: Modifier = Modifier) {
+private fun BookshelfCover(work: Work, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalLrcHudPalette.current
     var bitmap by remember(work.coverFile) { mutableStateOf<ImageBitmap?>(null) }
@@ -460,7 +490,15 @@ private fun BookshelfCover(work: Work, modifier: Modifier = Modifier) {
         }
     }
     val shape = RoundedCornerShape(topStart = 7.dp, topEnd = 18.dp, bottomEnd = 16.dp, bottomStart = 7.dp)
-    Box(modifier = modifier.aspectRatio(0.72f)) {
+    Box(
+        modifier = modifier
+            .aspectRatio(0.72f)
+            .clickable(
+                onClickLabel = "查看${work.name}的完整封面",
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
         Box(
             modifier = Modifier
                 .matchParentSize()

@@ -210,6 +210,7 @@ class LyricOverlayView(
         nextLineDelayMs = null
         handler.removeCallbacks(autoReturnRunnable)
         fittedFontSizePx = spToPx(maxFontSizeSp)
+        recyclerView.visibility = View.INVISIBLE
         adapter.notifyDataSetChanged()
     }
 
@@ -218,10 +219,25 @@ class LyricOverlayView(
         isPlaying: Boolean = false,
         nextLineInMs: Long? = null,
     ) {
-        val safeIndex = if (index in lines.indices) index else -1
+        val safeIndex = if (index in lines.indices && lines[index].text.isNotBlank()) index else -1
+        if (safeIndex == -1) {
+            if (currentLineIndex != -1) {
+                currentLineIndex = -1
+                stopAutoScroll()
+            }
+            playbackIsPlaying = isPlaying
+            nextLineDelayMs = null
+            if (recyclerView.visibility != View.INVISIBLE) {
+                recyclerView.visibility = View.INVISIBLE
+            }
+            return
+        }
         if (safeIndex != currentLineIndex) {
             val previousIndex = currentLineIndex
             currentLineIndex = safeIndex
+            if (recyclerView.visibility != View.VISIBLE) {
+                recyclerView.visibility = View.VISIBLE
+            }
             if (autoFollow) {
                 val newFittedSize = computeFittedFontSizePx()
                 val fontChanged = abs(newFittedSize - fittedFontSizePx) > 0.5f
