@@ -649,7 +649,7 @@ private fun PagesAndGesturesPage() {
             TutorialPageNote(
                 icon = R.drawable.ic_nav_works,
                 title = "作品库",
-                body = "最近跟随会进入「最近在听」。\n搜索、筛选、排序，或切换列表 / 封面。\n长按作品可批量收藏或移出。\n点封面滑看特典图，可添加、调整顺序，\n也能把喜欢的一张设为封面。",
+                body = "最近跟随会进入「最近在听」。\n向下浏览时，顶部工具区自动收起；向上滑再出现。\n搜索、筛选、排序，或切换列表 / 封面。\n点作品上的播放钮或「跟随」只会设为当前作品，\n不会自动跳到主界面；想看字幕时再点底部「字幕」。\n收藏夹旁的「＋」可批量加入作品；长按作品可批量整理。\n点封面可滑看特典图，也能添加、调整顺序或设为封面。",
             )
             TutorialPageNote(
                 icon = R.drawable.ic_nav_settings,

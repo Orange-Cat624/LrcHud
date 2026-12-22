@@ -172,13 +172,15 @@ fun WorksScreen(onBack: () -> Unit) {
     val followWork: (String) -> Unit = { workId ->
         try {
             WorkLibraryStore.setActiveWorkId(context, workId)
-            WorkLibraryStore.recordListened(context, workId)
+            val listened = WorkLibraryStore.recordListened(context, workId)
+            if (listened != null) {
+                works = works.map { if (it.id == workId) listened else it }
+            }
             activeWorkId = workId
             if (OverlayService.isRunning) {
                 // The user already chose to show the overlay: reload it with this work.
                 ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
             }
-            onBack()
         } catch (e: Exception) {
             showNotice("开始跟随失败：${e.message ?: e.javaClass.simpleName}")
         }

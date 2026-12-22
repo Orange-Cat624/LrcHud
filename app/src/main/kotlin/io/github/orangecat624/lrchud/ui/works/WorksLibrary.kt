@@ -67,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -107,6 +108,7 @@ import io.github.orangecat624.lrchud.works.recentWorks
 import io.github.orangecat624.lrchud.works.workCollectionNames
 import io.github.orangecat624.lrchud.works.worksInCollection
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -156,6 +158,7 @@ internal fun WorksLibrary(
     var collectionsOpen by remember { mutableStateOf(false) }
     var displayOpen by remember { mutableStateOf(false) }
     var batchCollectionsOpen by remember { mutableStateOf(false) }
+    var addingToCollectionId by remember { mutableStateOf<String?>(null) }
     var editingCollectionId by remember { mutableStateOf<String?>(null) }
     var deletingCollectionId by remember { mutableStateOf<String?>(null) }
     var creatingForAll by remember { mutableStateOf(false) }
@@ -164,6 +167,7 @@ internal fun WorksLibrary(
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var noticeText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(notice?.id) {
         if (notice != null) noticeText = notice.text
@@ -203,10 +207,58 @@ internal fun WorksLibrary(
         selectedIds = setOf(workId)
         previewWorkId = null
         actionsWorkId = null
+        scope.launch { listState.scrollToItem(0) }
     }
 
     fun toggleSelected(workId: String) {
         selectedIds = if (workId in selectedIds) selectedIds - workId else selectedIds + workId
+    }
+
+    // This is the first item of the scroll container, not a fixed toolbar. Scrolling the
+    // library therefore gives the works the full screen; returning to the top brings the
+    // recent shelf, search and two compact pills back into view.
+    val libraryHeader: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            if (recentVisible) {
+                Spacer(Modifier.height(4.dp))
+                RecentShelf(
+                    works = recents,
+                    activeWorkId = activeWorkId,
+                    busy = busy,
+                    onOpen = { work -> if (work.id != activeWorkId) onFollow(work) },
+                )
+                Spacer(Modifier.height(13.dp))
+            } else {
+                Spacer(Modifier.height(4.dp))
+            }
+            LibrarySearchField(query = query, onQueryChange = { query = it }, palette = palette)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val scopedCount = worksInCollection(works, collections, selectedCollectionId).size
+                val collectionLabel = when (selectedCollectionId) {
+                    null -> "全部作品  $scopedCount"
+                    UNCATEGORIZED_COLLECTION_KEY -> "未分类  $scopedCount"
+                    else -> "${selectedCollection?.name ?: "收藏夹"}  $scopedCount"
+                }
+                LibraryPill(
+                    text = collectionLabel,
+                    palette = palette,
+                    modifier = Modifier.weight(1f),
+                    onClick = { collectionsOpen = true },
+                    contentDescription = "选择收藏夹，当前$collectionLabel",
+                )
+                LibraryPill(
+                    text = sortMode.label,
+                    palette = palette,
+                    onClick = { displayOpen = true },
+                    contentDescription = "排序与显示，当前排序${sortMode.label}，${if (viewMode == WorksViewMode.LIST) "列表" else "封面"}显示",
+                )
+            }
+        }
     }
 
     Scaffold(
@@ -313,73 +365,31 @@ internal fun WorksLibrary(
                     )
                 }
             }
-            if (!selectionMode && works.isNotEmpty()) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    if (recentVisible) {
-                        Spacer(Modifier.height(4.dp))
-                        RecentShelf(
-                            works = recents,
-                            activeWorkId = activeWorkId,
-                            busy = busy,
-                            onOpen = { work ->
-                                if (work.id == activeWorkId) onBack() else onFollow(work)
-                            },
-                        )
-                        Spacer(Modifier.height(13.dp))
-                    } else {
-                        Spacer(Modifier.height(4.dp))
-                    }
-                    LibrarySearchField(query = query, onQueryChange = { query = it }, palette = palette)
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val scopedCount = worksInCollection(works, collections, selectedCollectionId).size
-                        val collectionLabel = when (selectedCollectionId) {
-                            null -> "全部作品  $scopedCount"
-                            UNCATEGORIZED_COLLECTION_KEY -> "未分类  $scopedCount"
-                            else -> "${selectedCollection?.name ?: "收藏夹"}  $scopedCount"
-                        }
-                        LibraryPill(
-                            text = collectionLabel,
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                            onClick = { collectionsOpen = true },
-                            contentDescription = "选择收藏夹，当前$collectionLabel",
-                        )
-                        LibraryPill(
-                            text = sortMode.label,
-                            palette = palette,
-                            onClick = { displayOpen = true },
-                            contentDescription = "排序与显示，当前排序${sortMode.label}，${if (viewMode == WorksViewMode.LIST) "列表" else "封面"}显示",
-                        )
-                    }
-                }
-            }
-            if (!selectionMode && works.isNotEmpty() && filtered.isEmpty()) {
-                EmptyFilterResult(
-                    hasQuery = query.isNotBlank(),
-                    onClearQuery = { query = "" },
-                    onShowAll = {
-                        query = ""
-                        onCollectionSelected(null)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            } else if (works.isEmpty() && !busy) {
+            if (works.isEmpty() && !busy) {
                 EmptyLibrary(onAdd = onAdd, modifier = Modifier.weight(1f))
             } else {
-                when (viewMode) {
-                    WorksViewMode.LIST -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        state = listState,
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    state = listState,
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (viewMode == WorksViewMode.LIST) 8.dp else 12.dp),
+                ) {
+                    if (!selectionMode && works.isNotEmpty()) {
+                        item(key = "library-header") { libraryHeader() }
+                    }
+                    if (!selectionMode && works.isNotEmpty() && filtered.isEmpty()) {
+                        item(key = "library-empty") {
+                            EmptyFilterResult(
+                                hasQuery = query.isNotBlank(),
+                                onClearQuery = { query = "" },
+                                onShowAll = {
+                                    query = ""
+                                    onCollectionSelected(null)
+                                },
+                                modifier = Modifier.fillParentMaxHeight(0.68f),
+                            )
+                        }
+                    } else if (viewMode == WorksViewMode.LIST) {
                         items(filtered, key = { it.id }) { work ->
                             WorkListRow(
                                 work = work,
@@ -390,7 +400,7 @@ internal fun WorksLibrary(
                                 selected = work.id in selectedIds,
                                 onClick = {
                                     if (selectionMode) toggleSelected(work.id)
-                                    else if (work.id == activeWorkId) onBack() else onFollow(work)
+                                    else if (work.id != activeWorkId) onFollow(work)
                                 },
                                 onLongClick = { if (!selectionMode) enterSelection(work.id) },
                                 onCoverClick = {
@@ -399,15 +409,7 @@ internal fun WorksLibrary(
                                 onMore = { actionsWorkId = work.id },
                             )
                         }
-                    }
-                    WorksViewMode.GRID -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        state = listState,
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(15.dp),
-                    ) {
+                    } else {
                         items(filtered.chunked(3), key = { row -> row.joinToString("|") { it.id } }) { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -423,7 +425,7 @@ internal fun WorksLibrary(
                                         selected = work.id in selectedIds,
                                         onClick = {
                                             if (selectionMode) toggleSelected(work.id)
-                                            else if (work.id == activeWorkId) onBack() else onFollow(work)
+                                            else if (work.id != activeWorkId) onFollow(work)
                                         },
                                         onLongClick = { if (!selectionMode) enterSelection(work.id) },
                                         onCoverClick = {
@@ -502,6 +504,10 @@ internal fun WorksLibrary(
                 collectionsOpen = false
                 onCollectionSelected(it)
             },
+            onAddWorks = { id ->
+                collectionsOpen = false
+                addingToCollectionId = id
+            },
             onNew = {
                 collectionsOpen = false
                 creatingForAll = true
@@ -509,6 +515,22 @@ internal fun WorksLibrary(
             onEdit = { id ->
                 collectionsOpen = false
                 editingCollectionId = id
+            },
+        )
+    }
+
+    val addingCollection = addingToCollectionId?.let { id -> collections.firstOrNull { it.id == id } }
+    if (addingCollection != null) {
+        AddWorksToCollectionSheet(
+            collection = addingCollection,
+            works = works,
+            busy = busy,
+            onDismiss = { addingToCollectionId = null },
+            onConfirm = { ids ->
+                val targetId = addingCollection.id
+                addingToCollectionId = null
+                onAddWorksToCollection(ids, targetId)
+                collectionsOpen = true
             },
         )
     }
@@ -598,6 +620,14 @@ internal fun WorksLibrary(
 @Composable
 private fun dangerColor(palette: LrcHudPalette): Color =
     if (palette.isDark) Color(0xFFFF9D95) else Color(0xFFB3261E)
+
+/** Opaque two-stop stationery colour built only from the active app palette. */
+private fun mixWorksColor(from: Color, toward: Color, fraction: Float): Color = Color(
+    red = from.red + (toward.red - from.red) * fraction,
+    green = from.green + (toward.green - from.green) * fraction,
+    blue = from.blue + (toward.blue - from.blue) * fraction,
+    alpha = 1f,
+)
 
 @Composable
 private fun LibrarySearchField(query: String, onQueryChange: (String) -> Unit, palette: LrcHudPalette) {
@@ -720,7 +750,7 @@ private fun RecentCard(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = !busy, role = Role.Button, onClickLabel = if (isActive) "返回当前字幕" else "开始跟随", onClick = onClick)
+            .clickable(enabled = !busy && !isActive, role = Role.Button, onClickLabel = if (isActive) "正在跟随" else "开始跟随", onClick = onClick)
             .semantics { contentDescription = if (isActive) "${work.name}，正在跟随" else "${work.name}，继续跟随" },
     ) {
         WorkThumbnail(
@@ -870,21 +900,36 @@ private fun WorkListRow(
 ) {
     val palette = LocalLrcHudPalette.current
     val shape = RoundedCornerShape(18.dp)
+    val cardStart = mixWorksColor(palette.surface, palette.muted, if (palette.isDark) 0.07f else 0.06f)
+    val cardEnd = mixWorksColor(cardStart, palette.accentStrong, if (palette.isDark) 0.12f else 0.10f)
     val borderColor = when {
         selected -> palette.accentStrong
         isActive -> palette.accentStrong.copy(alpha = 0.65f)
-        else -> palette.themeBorder.copy(alpha = 0.42f)
+        else -> palette.accentStrong.copy(alpha = if (palette.isDark) 0.19f else 0.18f)
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(palette.surface.copy(alpha = if (isActive) 0.72f else 0.44f))
+            .drawBehind {
+                // Opaque, warm-to-lilac stationery colour: quiet enough for long titles,
+                // but no longer a hollow outline showing the page behind every row.
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(cardStart, cardEnd),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                )
+                val glow = Offset(size.width * 0.87f, size.height * 0.48f)
+                drawCircle(palette.accentStrong.copy(alpha = if (palette.isDark) 0.095f else 0.075f), radius = size.height * 0.86f, center = glow)
+                drawCircle(palette.accentStrong.copy(alpha = if (palette.isDark) 0.15f else 0.13f), radius = size.height * 1.02f, center = glow, style = Stroke(1.dp.toPx()))
+            }
             .border(if (selected || isActive) 1.3.dp else 1.dp, borderColor, shape)
             .combinedClickable(
                 enabled = !busy,
                 role = Role.Button,
-                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "返回当前字幕" else "开始跟随",
+                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "正在跟随" else "开始跟随",
                 onLongClickLabel = "管理作品",
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -915,32 +960,34 @@ private fun WorkListRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(3.dp))
-            Text(
-                text = buildString {
-                    append("${work.subtitles.size} 字幕")
-                    if (work.galleryFiles.isNotEmpty()) append(" · ${work.galleryFiles.size} 图")
-                },
-                color = palette.muted,
-                fontSize = 10.5.sp,
-                letterSpacing = 0.15.sp,
-                maxLines = 1,
-            )
-            if (work.pinnedAtMs > 0L || collectionNames.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (work.pinnedAtMs > 0L) {
-                        Text("置顶", color = palette.accentStrong, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
-                        if (collectionNames.isNotEmpty()) Text("  ·  ", color = palette.muted, fontSize = 9.5.sp)
-                    }
-                    if (collectionNames.isNotEmpty()) {
-                        Text(
-                            text = collectionNames.joinToString(" · "),
-                            color = palette.muted.copy(alpha = 0.95f),
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = buildString {
+                        append("${work.subtitles.size} 字幕")
+                        if (work.galleryFiles.isNotEmpty()) append(" · ${work.galleryFiles.size} 图")
+                    },
+                    color = palette.muted,
+                    fontSize = 10.5.sp,
+                    lineHeight = 14.sp,
+                    letterSpacing = 0.15.sp,
+                    maxLines = 1,
+                )
+                val annotation = buildString {
+                    if (work.pinnedAtMs > 0L) append("置顶")
+                    if (work.pinnedAtMs > 0L && collectionNames.isNotEmpty()) append(" · ")
+                    if (collectionNames.isNotEmpty()) append(collectionNames.joinToString(" · "))
+                }
+                if (annotation.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = annotation,
+                        modifier = Modifier.weight(1f),
+                        color = palette.muted.copy(alpha = 0.90f),
+                        fontSize = 9.5.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -1007,108 +1054,153 @@ private fun WorkGridCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalLrcHudPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Column(
+    val shape = RoundedCornerShape(20.dp)
+    val cardStart = mixWorksColor(palette.surface, palette.muted, if (palette.isDark) 0.07f else 0.06f)
+    val cardEnd = mixWorksColor(cardStart, palette.accentStrong, if (palette.isDark) 0.12f else 0.10f)
+    val borderColor = when {
+        selected -> palette.accentStrong
+        isActive -> palette.accentStrong.copy(alpha = 0.70f)
+        else -> palette.accentStrong.copy(alpha = if (palette.isDark) 0.21f else 0.20f)
+    }
+    Box(
         modifier = modifier
             .clip(shape)
-            .background(if (isActive) palette.surface.copy(alpha = 0.70f) else Color.Transparent)
-            .border(if (selected || isActive) 1.3.dp else 1.dp, when { selected -> palette.accentStrong; isActive -> palette.accentStrong.copy(alpha = 0.65f); else -> Color.Transparent }, shape)
-            .padding(5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .drawBehind {
+                // Each work is one complete little sleeve: colour, art and action share
+                // the same surface instead of floating in a transparent column.
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(cardStart, cardEnd),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                )
+                val glow = Offset(size.width * 0.82f, size.height * 0.28f)
+                drawCircle(palette.accentStrong.copy(alpha = if (palette.isDark) 0.11f else 0.085f), radius = size.width * 0.82f, center = glow)
+                drawCircle(palette.accentStrong.copy(alpha = if (palette.isDark) 0.16f else 0.13f), radius = size.width * 0.93f, center = glow, style = Stroke(1.dp.toPx()))
+            }
+            .border(if (selected || isActive) 1.3.dp else 1.dp, borderColor, shape)
+            .combinedClickable(
+                enabled = !busy,
+                role = Role.Button,
+                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "正在跟随" else "开始跟随",
+                onLongClickLabel = "管理作品",
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            WorkThumbnail(
-                work = work,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.72f)
-                    .clickable(enabled = !busy, role = Role.Button, onClickLabel = "打开封面与图库", onClick = onCoverClick)
-                    .semantics { contentDescription = "${work.name} 封面与图库" },
-                corner = 13.dp,
+        Column(modifier = Modifier.fillMaxWidth().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                WorkThumbnail(
+                    work = work,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(0.72f)
+                        .clickable(enabled = !busy, role = Role.Button, onClickLabel = "打开封面与图库", onClick = onCoverClick)
+                        .semantics { contentDescription = "${work.name} 封面与图库" },
+                    corner = 15.dp,
+                )
+                if (isActive && !selectionMode) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
+                        shape = RoundedCornerShape(50),
+                        color = palette.accentStrong,
+                        contentColor = palette.buttonContent,
+                    ) { Text("跟随中", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold) }
+                }
+                if (work.pinnedAtMs > 0L && !selectionMode) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
+                        shape = RoundedCornerShape(50),
+                        color = palette.navBackground.copy(alpha = 0.90f),
+                        contentColor = palette.accentStrong,
+                        border = BorderStroke(1.dp, palette.accentStrong.copy(alpha = 0.30f)),
+                    ) { Text("置顶", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold) }
+                }
+                if (collectionNames.isNotEmpty() && !selectionMode) {
+                    val badgeText = if (collectionNames.size > 1) "${collectionNames.first()}  +${collectionNames.size - 1}" else collectionNames.first()
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(7.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(palette.navBackground.copy(alpha = 0.90f))
+                            .border(1.dp, palette.accentStrong.copy(alpha = 0.32f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                            .semantics { contentDescription = "已加入收藏夹${collectionNames.joinToString("、")}" },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(5.dp).clip(CircleShape).background(palette.accentStrong))
+                        Spacer(Modifier.width(5.dp))
+                        Text(badgeText, color = palette.accentStrong, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (selectionMode) {
+                    Box(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(28.dp).clip(CircleShape)
+                            .background(if (selected) palette.accentStrong else Color(0x66000000))
+                            .border(1.2.dp, if (selected) palette.accentStrong else Color.White.copy(alpha = 0.8f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (selected) Text("✓", color = palette.buttonContent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = work.name,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 35.dp).padding(horizontal = 3.dp),
+                color = palette.headline,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (isActive && !selectionMode) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                    shape = RoundedCornerShape(50),
-                    color = palette.accentStrong,
-                    contentColor = palette.buttonContent,
-                ) { Text("跟随中", modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold) }
-            }
-            if (selectionMode) {
-                Box(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(27.dp).clip(CircleShape)
-                        .background(if (selected) palette.accentStrong else Color(0x66000000))
-                        .border(1.2.dp, if (selected) palette.accentStrong else Color.White.copy(alpha = 0.8f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { if (selected) Text("✓", color = palette.buttonContent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-            }
-        }
-        Spacer(Modifier.height(7.dp))
-        Text(
-            text = work.name,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(6.dp))
-                .combinedClickable(
-                    enabled = !busy,
-                    role = Role.Button,
-                    onClickLabel = if (selectionMode) "选择作品" else if (isActive) "返回当前字幕" else "开始跟随",
-                    onLongClickLabel = "管理作品",
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                ).padding(horizontal = 2.dp),
-            color = palette.headline,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = buildString {
-                append("${work.subtitles.size} 字幕")
-                if (work.galleryFiles.isNotEmpty()) append(" · ${work.galleryFiles.size} 图")
-            },
-            color = palette.muted,
-            fontSize = 9.5.sp,
-            maxLines = 1,
-        )
-        if (collectionNames.isNotEmpty() || work.pinnedAtMs > 0L) {
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = buildString {
-                    if (work.pinnedAtMs > 0L) append("置顶")
-                    if (work.pinnedAtMs > 0L && collectionNames.isNotEmpty()) append(" · ")
-                    if (collectionNames.isNotEmpty()) append(collectionNames.joinToString(" · "))
+                    append("${work.subtitles.size} 字幕")
+                    if (work.galleryFiles.isNotEmpty()) append(" · ${work.galleryFiles.size} 图")
                 },
                 color = palette.muted,
                 fontSize = 9.5.sp,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
-        }
-        if (!selectionMode) {
-            Spacer(Modifier.height(5.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (isActive) {
-                    Text("跟随中", modifier = Modifier.padding(start = 5.dp).weight(1f), color = palette.accentStrong, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                } else {
-                    FollowPlayButton(
-                        contentDescription = "开始跟随${work.name}",
-                        enabled = !busy,
-                        onClick = onClick,
-                        diameter = 32.dp,
-                    )
-                    Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(7.dp))
+            if (!selectionMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(if (isActive) palette.accentStrong.copy(alpha = 0.16f) else palette.navBackground.copy(alpha = if (palette.isDark) 0.54f else 0.72f))
+                        .border(1.dp, palette.accentStrong.copy(alpha = if (isActive) 0.46f else 0.20f), RoundedCornerShape(13.dp))
+                        .padding(start = 6.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isActive) {
+                        Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(palette.accentStrong), contentAlignment = Alignment.Center) {
+                            Text("✓", color = palette.buttonContent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text("跟随中", modifier = Modifier.weight(1f), color = palette.accentStrong, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        FollowPlayButton(
+                            contentDescription = "开始跟随${work.name}",
+                            enabled = !busy,
+                            onClick = onClick,
+                            diameter = 25.dp,
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text("跟随", modifier = Modifier.weight(1f), color = palette.accentStrong, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(
+                        modifier = Modifier.size(32.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onMore)
+                            .semantics { contentDescription = "管理${work.name}" },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("⋯", color = palette.accentStrong.copy(alpha = 0.82f), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 }
-                Box(
-                    modifier = Modifier.size(30.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onMore)
-                        .semantics { contentDescription = "管理${work.name}" },
-                    contentAlignment = Alignment.Center,
-                ) { Text("⋯", color = palette.muted, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -1378,6 +1470,7 @@ private fun CollectionsSheet(
     busy: Boolean,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
+    onAddWorks: (String) -> Unit,
     onNew: () -> Unit,
     onEdit: (String) -> Unit,
 ) {
@@ -1400,11 +1493,27 @@ private fun CollectionsSheet(
                     palette = palette,
                     enabled = !busy,
                     onClick = { onSelect(collection.id) },
+                    onAdd = { onAddWorks(collection.id) },
                     onEdit = { onEdit(collection.id) },
                 )
             }
-            Spacer(Modifier.height(5.dp))
-            TextButton(onClick = onNew, enabled = !busy) { Text("＋ 新建收藏夹", color = palette.accentStrong, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.height(9.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.accentStrong.copy(alpha = 0.10f))
+                    .border(1.dp, palette.accentStrong.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+                    .clickable(enabled = !busy, role = Role.Button, onClick = onNew)
+                    .padding(horizontal = 17.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text("＋", color = palette.accentStrong, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(7.dp))
+                Text("新建收藏夹", color = palette.accentStrong, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -1417,6 +1526,7 @@ private fun CollectionChoiceRow(
     palette: LrcHudPalette,
     enabled: Boolean,
     onClick: () -> Unit,
+    onAdd: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
 ) {
     Row(
@@ -1427,14 +1537,114 @@ private fun CollectionChoiceRow(
             if (selected) Text("✓", color = palette.accentStrong, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text(label, modifier = Modifier.weight(1f).padding(start = 4.dp, top = 10.dp, bottom = 10.dp), color = if (selected) palette.headline else palette.text, fontFamily = if (selected) FontFamily.Serif else FontFamily.Default, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(count.toString(), color = palette.muted, fontSize = 12.sp)
+        Text(count.toString(), modifier = Modifier.padding(end = 4.dp), color = palette.muted, fontSize = 12.sp)
+        if (onAdd != null) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.accentStrong.copy(alpha = 0.11f))
+                    .border(1.dp, palette.accentStrong.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onAdd)
+                    .semantics { contentDescription = "向收藏夹${label}添加作品" },
+                contentAlignment = Alignment.Center,
+            ) { Text("＋", color = palette.accentStrong, fontSize = 21.sp, fontWeight = FontWeight.Medium) }
+        }
         if (onEdit != null) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onEdit).semantics { contentDescription = "编辑收藏夹$label" },
+                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onEdit).semantics { contentDescription = "编辑收藏夹$label" },
                 contentAlignment = Alignment.Center,
             ) { Text("⋯", color = palette.muted, fontSize = 19.sp) }
         } else {
             Spacer(Modifier.width(12.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddWorksToCollectionSheet(
+    collection: WorkCollection,
+    works: List<Work>,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+) {
+    val palette = LocalLrcHudPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val candidates = remember(works, collection.id, collection.workIds) {
+        works
+            .filterNot { it.id in collection.workIds }
+            .sortedWith(compareByDescending<Work> { it.pinnedAtMs > 0L }.thenBy { it.name.lowercase() })
+    }
+    var selected by remember(collection.id) { mutableStateOf<Set<String>>(emptySet()) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.surface,
+        contentColor = palette.text,
+        dragHandle = { Box(Modifier.padding(top = 10.dp, bottom = 5.dp).width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(palette.muted.copy(alpha = 0.45f))) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp)
+                .padding(bottom = 26.dp),
+        ) {
+            Text("添加到「${collection.name}」", color = palette.headline, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (candidates.isEmpty()) "所有作品都已在这里" else "${candidates.size} 部作品可选 · 可多选",
+                color = palette.muted,
+                fontSize = 11.5.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            candidates.forEach { work ->
+                val checked = work.id in selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .clickable(enabled = !busy, role = Role.Checkbox) {
+                            selected = if (checked) selected - work.id else selected + work.id
+                        }
+                        .padding(horizontal = 4.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(25.dp)
+                            .clip(CircleShape)
+                            .background(if (checked) palette.accentStrong else Color.Transparent)
+                            .border(1.3.dp, if (checked) palette.accentStrong else palette.muted.copy(alpha = 0.7f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { if (checked) Text("✓", color = palette.buttonContent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(work.name, color = palette.text, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            buildString {
+                                append("${work.subtitles.size} 字幕")
+                                if (work.galleryFiles.isNotEmpty()) append(" · ${work.galleryFiles.size} 图")
+                            },
+                            color = palette.muted,
+                            fontSize = 10.5.sp,
+                        )
+                    }
+                }
+            }
+            if (candidates.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { onConfirm(selected) },
+                    enabled = selected.isNotEmpty() && !busy,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.buttonBackground, contentColor = palette.buttonContent),
+                ) { Text(if (selected.isEmpty()) "选择要添加的作品" else "添加到「${collection.name}」 · ${selected.size}", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         }
     }
 }
