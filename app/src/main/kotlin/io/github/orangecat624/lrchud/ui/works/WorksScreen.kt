@@ -58,11 +58,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
 
-private const val MAX_COVER_BYTES = 8 * 1024 * 1024
 internal const val WORKS_NOTICE_VISIBLE_MS = 5_000L
 
 internal data class WorksNotice(
@@ -85,7 +83,7 @@ fun WorksScreen(onBack: () -> Unit) {
     var notice by remember { mutableStateOf<WorksNotice?>(null) }
     var noticeSerial by remember { mutableStateOf(0L) }
     var renameWorkId by rememberSaveable { mutableStateOf<String?>(null) }
-    var coverWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingImportCoverId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteWorkId by rememberSaveable { mutableStateOf<String?>(null) }
     var manualBindWorkId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -170,12 +168,21 @@ fun WorksScreen(onBack: () -> Unit) {
                         subtitles = scanned.subtitles,
                         createdAtMs = System.currentTimeMillis(),
                     )
-                    withContext(Dispatchers.IO) { WorkLibraryStore.upsert(context, work) }
+                    val created = withContext(Dispatchers.IO) {
+                        WorkLibraryStore.createWithGallery(context, work, scanned.images.map { it.bytes })
+                    }
+                    if (created.galleryFiles.isNotEmpty()) pendingImportCoverId = created.id
                     reloadWorks()
                     showNotice(buildString {
                         append("已添加「${scanned.name.take(28)}」：找到 ${scanned.subtitles.size} 个字幕")
+                        if (created.galleryFiles.isNotEmpty()) {
+                            append("、${created.galleryFiles.size} 张图片")
+                        }
                         if (scanned.skippedSubtitleCount > 0) {
                             append("，跳过 ${scanned.skippedSubtitleCount} 个无法解析的字幕文件")
+                        }
+                        if (scanned.skippedImageCount > 0) {
+                            append("，跳过 ${scanned.skippedImageCount} 张无法读取或超过限制的图片")
                         }
                     })
                 } catch (e: CancellationException) {
@@ -184,49 +191,6 @@ fun WorksScreen(onBack: () -> Unit) {
                     showNotice(e.message ?: "无法读取这个文件夹")
                 } catch (e: Exception) {
                     showNotice("扫描失败：${e.message ?: e.javaClass.simpleName}")
-                } finally {
-                    busy = false
-                }
-            }
-        }
-    }
-
-    val coverPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        val targetId = coverWorkId
-        coverWorkId = null
-        if (uri != null && targetId != null) {
-            scope.launch {
-                busy = true
-                try {
-                    val bytes = withContext(Dispatchers.IO) { readBytesLimited(context, uri, MAX_COVER_BYTES) }
-                    val coverFile = withContext(Dispatchers.IO) {
-                        WorkLibraryStore.saveCover(context, targetId, bytes)
-                    }
-                    val applied = withContext(Dispatchers.IO) {
-                        val replacement = WorkLibraryStore.replaceCover(context, targetId, coverFile)
-                        if (replacement.applied &&
-                            replacement.previousCover != null &&
-                            replacement.previousCover != coverFile
-                        ) {
-                            WorkLibraryStore.deleteCover(context, replacement.previousCover)
-                        }
-                        replacement
-                    }
-                    if (applied.applied) {
-                        reloadWorks()
-                        showNotice("封面已更新。")
-                    } else {
-                        withContext(Dispatchers.IO) {
-                            WorkLibraryStore.deleteCover(context, coverFile)
-                        }
-                        showNotice("这部作品已不存在，未更新封面。")
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    showNotice("更换封面失败：${e.message ?: e.javaClass.simpleName}")
                 } finally {
                     busy = false
                 }
@@ -332,14 +296,11 @@ fun WorksScreen(onBack: () -> Unit) {
         onFollow = { work -> followWork(work.id) },
         onStop = stopFollowing,
         onRename = { work -> renameWorkId = work.id },
-        onChangeCover = { work ->
-            coverWorkId = work.id
-            coverPicker.launch(arrayOf("image/*"))
-        },
         onRescan = rescanWork,
         onDelete = { work -> deleteWorkId = work.id },
         onManualMatch = { work -> if (currentTrackTitle != null) manualBindWorkId = work.id },
         onClearManualBinding = clearManualBinding,
+        onWorkChanged = { updated -> works = works.map { if (it.id == updated.id) updated else it } },
     )
     val renameWork = works.firstOrNull { it.id == renameWorkId }
     if (renameWork != null) {
@@ -378,7 +339,7 @@ fun WorksScreen(onBack: () -> Unit) {
             onDismissRequest = { deleteWorkId = null },
             title = { Text("删除作品字幕夹") },
             text = {
-                Text("从幕读中删除「${deleteWork.name}」及保存的字幕索引？原始文件夹不会被删除。")
+                Text("从幕读中删除「${deleteWork.name}」及保存的字幕、图库和封面？原始文件夹不会被删除。")
             },
             confirmButton = {
                 TextButton(
@@ -414,6 +375,40 @@ fun WorksScreen(onBack: () -> Unit) {
     }
 
     val manualBindWork = works.firstOrNull { it.id == manualBindWorkId }
+    val importCoverWork = pendingImportCoverId?.let { id -> works.firstOrNull { it.id == id } }
+    if (importCoverWork != null) {
+        ImportCoverDialog(
+            work = importCoverWork,
+            busy = busy,
+            onPick = { imageName ->
+                pendingImportCoverId = null
+                scope.launch {
+                    busy = true
+                    try {
+                        val updated = withContext(Dispatchers.IO) {
+                            WorkLibraryStore.setGalleryCover(context, importCoverWork.id, imageName)
+                        }
+                        if (updated != null) {
+                            reloadWorks()
+                            showNotice("已选择这张图片作为封面；其余图片都保留在图库中。")
+                        } else {
+                            showNotice("这部作品或图片已不存在，未更新封面。")
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        showNotice("设置封面失败：${e.message ?: e.javaClass.simpleName}")
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+            onSkip = {
+                pendingImportCoverId = null
+                showNotice("图片和字幕已保留；可以稍后轻点封面，在图库中选择封面。")
+            },
+        )
+    }
     val manualBindTitle = currentTrackTitle
     if (manualBindWork != null && manualBindTitle != null) {
         ManualBindDialog(
@@ -529,24 +524,6 @@ private fun ManualBindDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         },
     )
-}
-
-private fun readBytesLimited(context: Context, uri: Uri, limit: Int): ByteArray {
-    val input: InputStream = context.contentResolver.openInputStream(uri)
-        ?: throw IllegalArgumentException("无法打开所选图片")
-    return input.use {
-        val out = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(16 * 1024)
-        var total = 0
-        while (true) {
-            val read = it.read(buffer)
-            if (read < 0) break
-            total += read
-            if (total > limit) throw IllegalArgumentException("图片过大（超过 8 MB）")
-            out.write(buffer, 0, read)
-        }
-        out.toByteArray()
-    }
 }
 
 internal fun loadCoverBitmap(file: File, targetPx: Int): ImageBitmap? {

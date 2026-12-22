@@ -20,12 +20,23 @@ data class ScannedWorkFolder(
     val folderUri: String,
     val subtitles: List<WorkSubtitle>,
     val skippedSubtitleCount: Int,
+    val images: List<ScannedWorkImage> = emptyList(),
+    val skippedImageCount: Int = 0,
+)
+
+/** A decodable image read from the work folder, ready for private gallery storage. */
+class ScannedWorkImage(
+    val fileName: String,
+    val relativePath: String,
+    val bytes: ByteArray,
 )
 
 class WorkScanException(message: String) : Exception(message)
 
 /**
- * Scans a user-granted SAF document tree for readable LRC or WebVTT subtitles.
+ * Scans a user-granted SAF document tree for readable LRC or WebVTT subtitles
+ * and supported image files. Images are bounded in size and must decode; a
+ * bad image is skipped without rejecting readable subtitles or other images.
  * A `.txt` file is accepted only when its decoded content is actually WebVTT;
  * ordinary README and text-script files are ignored.
  *
@@ -46,9 +57,13 @@ fun scanWorkFolder(
     val rootName = queryDisplayName(context, treeUri, rootId)?.takeIf { it.isNotBlank() } ?: "未命名作品"
     val subtitles = mutableListOf<WorkSubtitle>()
     val usedPaths = mutableSetOf<String>()
+    val images = mutableListOf<ScannedWorkImage>()
+    val usedImagePaths = mutableSetOf<String>()
     val visitedDirectories = mutableSetOf(rootId)
     var totalSubtitleChars = 0L
+    var totalImageBytes = 0L
     var skipped = 0
+    var skippedImages = 0
     val pending = ArrayDeque<Triple<String, String, Int>>()
     pending.add(Triple(rootId, "", 0))
 
@@ -116,6 +131,34 @@ fun scanWorkFolder(
                     } catch (_: Exception) {
                         if (!SubtitleFileNames.isPlainText(name)) skipped++
                     }
+                } else if (isGalleryImageCandidate(name, mimeType)) {
+                    if (isCancelled()) throw CancellationException("扫描已取消")
+                    if (images.size >= MAX_GALLERY_IMAGES) {
+                        skippedImages++
+                        continue
+                    }
+                    val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                    try {
+                        val bytes = readGalleryImageBytes(context, documentUri)
+                        if (!isDecodableGalleryImage(bytes)) {
+                            skippedImages++
+                            continue
+                        }
+                        if (totalImageBytes + bytes.size > MAX_GALLERY_TOTAL_BYTES) {
+                            skippedImages++
+                            continue
+                        }
+                        totalImageBytes += bytes.size
+                        images += ScannedWorkImage(
+                            fileName = name,
+                            relativePath = uniqueRelativePath(relativePath, usedImagePaths),
+                            bytes = bytes,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        skippedImages++
+                    }
                 }
             }
         }
@@ -131,11 +174,16 @@ fun scanWorkFolder(
         compareBy<WorkSubtitle> { it.relativePath.lowercase(Locale.ROOT) }
             .thenBy { it.relativePath },
     )
+    val sortedImages = images.sortedWith { left, right ->
+        compareGalleryPaths(left.relativePath, right.relativePath)
+    }
     return ScannedWorkFolder(
         name = rootName,
         folderUri = treeUri.toString(),
         subtitles = sorted,
         skippedSubtitleCount = skipped,
+        images = sortedImages,
+        skippedImageCount = skippedImages,
     )
 }
 

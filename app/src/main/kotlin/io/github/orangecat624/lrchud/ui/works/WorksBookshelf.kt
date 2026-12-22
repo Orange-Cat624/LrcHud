@@ -94,11 +94,11 @@ internal fun WorksBookshelf(
     onFollow: (Work) -> Unit,
     onStop: (Work) -> Unit,
     onRename: (Work) -> Unit,
-    onChangeCover: (Work) -> Unit,
     onRescan: (Work) -> Unit,
     onDelete: (Work) -> Unit,
     onManualMatch: (Work) -> Unit,
     onClearManualBinding: (Work) -> Unit,
+    onWorkChanged: (Work) -> Unit,
 ) {
     val palette = LocalLrcHudPalette.current
     val activeWork = works.firstOrNull { it.id == activeWorkId }
@@ -264,7 +264,6 @@ internal fun WorksBookshelf(
                                 onFollow = onFollow,
                                 onStop = onStop,
                                 onRename = onRename,
-                                onChangeCover = onChangeCover,
                                 onRescan = onRescan,
                                 onDelete = onDelete,
                                 onCoverClick = { previewWorkId = it.id },
@@ -272,7 +271,7 @@ internal fun WorksBookshelf(
                         }
                         item(key = "shelf-hint") {
                             Text(
-                                text = "轻点封面可查看完整大图；点作品下方的「管理」\n可改名、换封面、重新扫描或删除。",
+                                text = "轻点封面打开图库：左右滑动欣赏、添加或移出图片，\n也可以把喜欢的图片设为封面。点「管理」可改名或删除。",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 18.dp),
@@ -291,6 +290,7 @@ internal fun WorksBookshelf(
             CoverPreviewOverlay(
                 work = previewWork,
                 onDismiss = { previewWorkId = null },
+                onWorkChanged = onWorkChanged,
             )
         }
     }
@@ -304,7 +304,6 @@ private fun ShelfRow(
     onFollow: (Work) -> Unit,
     onStop: (Work) -> Unit,
     onRename: (Work) -> Unit,
-    onChangeCover: (Work) -> Unit,
     onRescan: (Work) -> Unit,
     onDelete: (Work) -> Unit,
     onCoverClick: (Work) -> Unit,
@@ -325,7 +324,6 @@ private fun ShelfRow(
                     onFollow = { onFollow(work) },
                     onStop = { onStop(work) },
                     onRename = { onRename(work) },
-                    onChangeCover = { onChangeCover(work) },
                     onRescan = { onRescan(work) },
                     onDelete = { onDelete(work) },
                     onCoverClick = { onCoverClick(work) },
@@ -349,7 +347,6 @@ private fun ShelfBook(
     onFollow: () -> Unit,
     onStop: () -> Unit,
     onRename: () -> Unit,
-    onChangeCover: () -> Unit,
     onRescan: () -> Unit,
     onDelete: () -> Unit,
     onCoverClick: () -> Unit,
@@ -459,9 +456,9 @@ private fun ShelfBook(
                     onClick = { menuOpen = false; onRename() },
                 )
                 DropdownMenuItem(
-                    text = { Text("换封面") },
+                    text = { Text("封面与图库") },
                     enabled = !busy,
-                    onClick = { menuOpen = false; onChangeCover() },
+                    onClick = { menuOpen = false; onCoverClick() },
                 )
                 DropdownMenuItem(
                     text = { Text("重新扫描") },

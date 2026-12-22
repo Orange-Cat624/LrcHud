@@ -36,6 +36,8 @@ data class Work(
     val id: String,
     val name: String,
     val coverFile: String? = null,
+    /** Ordered images in the work's private gallery; [coverFile] is chosen from this list. */
+    val galleryFiles: List<String> = emptyList(),
     val folderUri: String? = null,
     val subtitles: List<WorkSubtitle> = emptyList(),
     val manualBindings: Map<String, String> = emptyMap(),
@@ -98,7 +100,11 @@ object WorkLibraryStore {
         val works = loadAll(context)
         val removed = works.firstOrNull { it.id == workId }
         saveAll(context, works.filterNot { it.id == workId })
-        removed?.coverFile?.let { deleteCoverFile(context, it) }
+        removed?.let { work ->
+            (work.galleryFiles + listOfNotNull(work.coverFile)).distinct().forEach {
+                deleteCoverFile(context, it)
+            }
+        }
         if (activeWorkId(context) == workId) {
             setActiveWorkId(context, null)
         }
@@ -135,14 +141,6 @@ object WorkLibraryStore {
         return updated
     }
 
-    @Synchronized
-    fun saveCover(context: Context, workId: String, bytes: ByteArray): String {
-        val dir = File(context.filesDir, COVERS_DIR).apply { mkdirs() }
-        val name = "${workId}-${System.currentTimeMillis()}.img"
-        writeBytesAtomically(File(dir, name), bytes)
-        return name
-    }
-
     /** Renames a work without replacing other concurrently changed fields. */
     @Synchronized
     fun rename(context: Context, workId: String, name: String): Boolean {
@@ -152,24 +150,113 @@ object WorkLibraryStore {
         return true
     }
 
-    /** Atomically points a work at a new cover and returns the cover it replaced. */
     @Synchronized
-    fun replaceCover(context: Context, workId: String, coverFile: String): CoverReplacement {
+    fun createWithGallery(context: Context, work: Work, images: List<ByteArray>): Work {
+        val created = persistGalleryBytes(context, images)
+        val prepared = normalizeWorks(listOf(work)).single().copy(galleryFiles = created)
+        try {
+            val works = loadAll(context)
+            saveAll(context, works.filterNot { it.id == prepared.id } + prepared)
+        } catch (e: Exception) {
+            created.forEach { deleteCoverFile(context, it) }
+            throw e
+        }
+        return prepared
+    }
+
+    /** Appends images to the gallery while leaving the current cover unchanged. */
+    @Synchronized
+    fun addGalleryImages(context: Context, workId: String, images: List<ByteArray>): Work? {
         val works = loadAll(context)
-        val old = works.firstOrNull { it.id == workId } ?: return CoverReplacement(false, null)
-        saveAll(context, works.map { if (it.id == workId) it.copy(coverFile = coverFile) else it })
-        return CoverReplacement(true, old.coverFile)
+        val old = works.firstOrNull { it.id == workId } ?: return null
+        if (images.isEmpty()) return old
+        require(old.galleryFiles.size + images.size <= MAX_GALLERY_IMAGES) {
+            "一个作品最多保留 $MAX_GALLERY_IMAGES 张图片"
+        }
+        val existingBytes = old.galleryFiles.sumOf { coverFile(context, it)?.length() ?: 0L }
+        val addedBytes = images.sumOf { it.size.toLong() }
+        require(existingBytes + addedBytes <= MAX_GALLERY_TOTAL_BYTES) {
+            "一个作品的图库总大小不能超过 ${MAX_GALLERY_TOTAL_BYTES / (1024 * 1024)} MB"
+        }
+        val created = persistGalleryBytes(context, images)
+        val updated = old.copy(galleryFiles = old.galleryFiles + created)
+        try {
+            saveAll(context, works.map { if (it.id == workId) updated else it })
+        } catch (e: Exception) {
+            created.forEach { deleteCoverFile(context, it) }
+            throw e
+        }
+        return updated
+    }
+
+    /** Selects one existing gallery image as the work's cover. */
+    @Synchronized
+    fun setGalleryCover(context: Context, workId: String, imageName: String): Work? {
+        val works = loadAll(context)
+        val old = works.firstOrNull { it.id == workId } ?: return null
+        if (imageName !in old.galleryFiles) return null
+        if (old.coverFile == imageName) return old
+        val updated = old.copy(coverFile = imageName)
+        saveAll(context, works.map { if (it.id == workId) updated else it })
+        return updated
+    }
+
+    /** Moves one image by one or more positions without changing the chosen cover. */
+    @Synchronized
+    fun moveGalleryImage(context: Context, workId: String, imageName: String, delta: Int): Work? {
+        val works = loadAll(context)
+        val old = works.firstOrNull { it.id == workId } ?: return null
+        if (imageName !in old.galleryFiles) return null
+        val reordered = moveGalleryItem(old.galleryFiles, imageName, delta)
+        if (reordered == old.galleryFiles) return old
+        val updated = old.copy(galleryFiles = reordered)
+        saveAll(context, works.map { if (it.id == workId) updated else it })
+        return updated
+    }
+
+    /**
+     * Removes an image from this app's private gallery only. Removing the
+     * current cover promotes its next (or previous) neighbour automatically.
+     */
+    @Synchronized
+    fun removeGalleryImage(context: Context, workId: String, imageName: String): Work? {
+        val works = loadAll(context)
+        val old = works.firstOrNull { it.id == workId } ?: return null
+        val index = old.galleryFiles.indexOf(imageName)
+        if (index < 0) return null
+        val remaining = old.galleryFiles.filterIndexed { at, _ -> at != index }
+        val updated = old.copy(
+            galleryFiles = remaining,
+            coverFile = coverAfterGalleryRemoval(old.coverFile, old.galleryFiles, index),
+        )
+        saveAll(context, works.map { if (it.id == workId) updated else it })
+        deleteCoverFile(context, imageName)
+        return updated
+    }
+
+    private fun persistGalleryBytes(context: Context, images: List<ByteArray>): List<String> {
+        require(images.size <= MAX_GALLERY_IMAGES) { "一个作品最多保留 $MAX_GALLERY_IMAGES 张图片" }
+        require(images.sumOf { it.size.toLong() } <= MAX_GALLERY_TOTAL_BYTES) { "图库图片总大小过大" }
+        require(images.all { it.isNotEmpty() && it.size <= MAX_GALLERY_IMAGE_BYTES }) { "图片为空或超过大小限制" }
+        val dir = File(context.filesDir, COVERS_DIR).apply { mkdirs() }
+        val created = mutableListOf<String>()
+        try {
+            images.forEach { bytes ->
+                val name = "${UUID.randomUUID()}.img"
+                writeBytesAtomically(File(dir, name), bytes)
+                created += name
+            }
+        } catch (e: Exception) {
+            created.forEach { deleteCoverFile(context, it) }
+            throw e
+        }
+        return created
     }
 
     fun coverFile(context: Context, coverName: String): File? {
         val safeName = File(coverName).name
         if (safeName != coverName) return null
         return File(File(context.filesDir, COVERS_DIR), safeName).takeIf { it.isFile }
-    }
-
-    @Synchronized
-    fun deleteCover(context: Context, coverName: String) {
-        deleteCoverFile(context, coverName)
     }
 
     private fun deleteCoverFile(context: Context, coverName: String) {
@@ -209,6 +296,7 @@ object WorkLibraryStore {
         put("id", id)
         put("name", name)
         put("coverFile", coverFile ?: JSONObject.NULL)
+        put("galleryFiles", JSONArray(galleryFiles))
         put("folderUri", folderUri ?: JSONObject.NULL)
         put("createdAtMs", createdAtMs)
         put(
@@ -256,6 +344,13 @@ object WorkLibraryStore {
             id = optString("id"),
             name = optString("name").takeIf { it.isNotBlank() } ?: "未命名作品",
             coverFile = optString("coverFile").takeIf { it.isNotBlank() && !isNull("coverFile") },
+            galleryFiles = buildList {
+                optJSONArray("galleryFiles")?.let { array ->
+                    for (index in 0 until array.length()) {
+                        array.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                    }
+                }
+            },
             folderUri = optString("folderUri").takeIf { it.isNotBlank() && !isNull("folderUri") },
             subtitles = subtitles.filter { it.relativePath.isNotBlank() }.distinctBy { it.relativePath },
             manualBindings = bindings.filterValues { target -> subtitles.any { it.relativePath == target } },
@@ -263,8 +358,6 @@ object WorkLibraryStore {
         )
     }
 }
-
-data class CoverReplacement(val applied: Boolean, val previousCover: String?)
 
 /**
  * Repairs persisted data that a provider or a hand-edited backup may have
@@ -279,8 +372,12 @@ internal fun normalizeWorks(works: List<Work>): List<Work> {
         val validPaths = subtitles.mapTo(mutableSetOf()) { it.relativePath }
         val id = work.id.takeIf { it.isNotBlank() && it !in ids } ?: UUID.randomUUID().toString()
         ids += id
+        val gallery = normalizedGalleryFiles(work.coverFile, work.galleryFiles)
+        val cover = work.coverFile?.takeIf { it in gallery }
         work.copy(
             id = id,
+            coverFile = cover,
+            galleryFiles = gallery,
             subtitles = subtitles,
             manualBindings = work.manualBindings.filterValues { it in validPaths },
         )
