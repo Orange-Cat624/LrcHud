@@ -649,7 +649,7 @@ private fun PagesAndGesturesPage() {
             TutorialPageNote(
                 icon = R.drawable.ic_nav_works,
                 title = "作品库",
-                body = "添加包含字幕的作品文件夹；点「管理」\n可改名、换封面、重新扫描或删除；\n跟随后按章节标题匹配字幕。",
+                body = "最近跟随会进入「最近在听」。\n搜索、筛选、排序，或切换列表 / 封面。\n长按作品可批量收藏或移出。\n点封面滑看特典图，可添加、调整顺序，\n也能把喜欢的一张设为封面。",
             )
             TutorialPageNote(
                 icon = R.drawable.ic_nav_settings,

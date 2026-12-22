@@ -42,6 +42,10 @@ data class Work(
     val subtitles: List<WorkSubtitle> = emptyList(),
     val manualBindings: Map<String, String> = emptyMap(),
     val createdAtMs: Long = 0L,
+    /** Last time the user started following this work; zero means never recorded. */
+    val lastListenedAtMs: Long = 0L,
+    /** Non-zero means the work is pinned to the front of the library. */
+    val pinnedAtMs: Long = 0L,
 )
 
 object WorkLibraryStore {
@@ -49,6 +53,9 @@ object WorkLibraryStore {
     private const val BACKUP_FILE_NAME = "works.json.bak"
     private const val PREFS_NAME = "work_library"
     private const val KEY_ACTIVE_WORK_ID = "active_work_id"
+    private const val KEY_WORKS_SORT = "ui_works_sort_v1"
+    private const val KEY_WORKS_VIEW = "ui_works_view_v1"
+    private const val KEY_WORKS_COLLECTION = "ui_works_collection_v1"
     private const val COVERS_DIR = "work-covers"
 
     @Synchronized
@@ -108,6 +115,7 @@ object WorkLibraryStore {
         if (activeWorkId(context) == workId) {
             setActiveWorkId(context, null)
         }
+        WorkCollectionStore.removeWorkFromAll(context, workId)
     }
 
     @Synchronized
@@ -148,6 +156,44 @@ object WorkLibraryStore {
         if (works.none { it.id == workId }) return false
         saveAll(context, works.map { if (it.id == workId) it.copy(name = name) else it })
         return true
+    }
+
+    /** Records the ordinary daily action "start following this work" for the recent shelf. */
+    @Synchronized
+    fun recordListened(context: Context, workId: String, nowMs: Long = System.currentTimeMillis()): Work? {
+        val works = loadAll(context)
+        val old = works.firstOrNull { it.id == workId } ?: return null
+        val updated = old.copy(lastListenedAtMs = maxOf(old.lastListenedAtMs, nowMs))
+        if (updated == old) return old
+        saveAll(context, works.map { if (it.id == workId) updated else it })
+        return updated
+    }
+
+    /** Toggles a user-chosen pin, allowing frequently used works to stay at the front. */
+    @Synchronized
+    fun togglePinned(context: Context, workId: String, nowMs: Long = System.currentTimeMillis()): Work? {
+        val works = loadAll(context)
+        val old = works.firstOrNull { it.id == workId } ?: return null
+        val updated = old.copy(pinnedAtMs = if (old.pinnedAtMs > 0L) 0L else nowMs.coerceAtLeast(1L))
+        saveAll(context, works.map { if (it.id == workId) updated else it })
+        return updated
+    }
+
+    fun worksUiPreferences(context: Context): WorksUiPreferences {
+        val prefs = preferences(context)
+        return WorksUiPreferences(
+            sortMode = prefs.getString(KEY_WORKS_SORT, null),
+            viewMode = prefs.getString(KEY_WORKS_VIEW, null),
+            selectedCollectionId = prefs.getString(KEY_WORKS_COLLECTION, null),
+        )
+    }
+
+    fun saveWorksUiPreferences(context: Context, value: WorksUiPreferences) {
+        preferences(context).edit()
+            .putString(KEY_WORKS_SORT, value.sortMode)
+            .putString(KEY_WORKS_VIEW, value.viewMode)
+            .apply { if (value.selectedCollectionId == null) remove(KEY_WORKS_COLLECTION) else putString(KEY_WORKS_COLLECTION, value.selectedCollectionId) }
+            .apply()
     }
 
     @Synchronized
@@ -299,6 +345,8 @@ object WorkLibraryStore {
         put("galleryFiles", JSONArray(galleryFiles))
         put("folderUri", folderUri ?: JSONObject.NULL)
         put("createdAtMs", createdAtMs)
+        put("lastListenedAtMs", lastListenedAtMs)
+        put("pinnedAtMs", pinnedAtMs)
         put(
             "subtitles",
             JSONArray().apply {
@@ -355,6 +403,8 @@ object WorkLibraryStore {
             subtitles = subtitles.filter { it.relativePath.isNotBlank() }.distinctBy { it.relativePath },
             manualBindings = bindings.filterValues { target -> subtitles.any { it.relativePath == target } },
             createdAtMs = optLong("createdAtMs"),
+            lastListenedAtMs = optLong("lastListenedAtMs").coerceAtLeast(0L),
+            pinnedAtMs = optLong("pinnedAtMs").coerceAtLeast(0L),
         )
     }
 }
@@ -380,6 +430,8 @@ internal fun normalizeWorks(works: List<Work>): List<Work> {
             galleryFiles = gallery,
             subtitles = subtitles,
             manualBindings = work.manualBindings.filterValues { it in validPaths },
+            lastListenedAtMs = work.lastListenedAtMs.coerceAtLeast(0L),
+            pinnedAtMs = work.pinnedAtMs.coerceAtLeast(0L),
         )
     }
 }

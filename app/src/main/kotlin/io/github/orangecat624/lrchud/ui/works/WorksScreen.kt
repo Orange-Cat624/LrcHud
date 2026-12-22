@@ -46,10 +46,16 @@ import io.github.orangecat624.lrchud.media.readMediaSessionProbe
 import io.github.orangecat624.lrchud.overlay.OverlayService
 import io.github.orangecat624.lrchud.ui.navigation.LocalLrcPageActive
 import io.github.orangecat624.lrchud.works.Work
+import io.github.orangecat624.lrchud.works.WorkCollection
+import io.github.orangecat624.lrchud.works.WorkCollectionStore
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
 import io.github.orangecat624.lrchud.works.WorkScanException
+import io.github.orangecat624.lrchud.works.WorksSortMode
+import io.github.orangecat624.lrchud.works.WorksUiPreferences
+import io.github.orangecat624.lrchud.works.WorksViewMode
 import io.github.orangecat624.lrchud.works.WorkSubtitle
 import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
+import io.github.orangecat624.lrchud.works.UNCATEGORIZED_COLLECTION_KEY
 import io.github.orangecat624.lrchud.works.scanWorkFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -76,6 +82,7 @@ fun WorksScreen(onBack: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val pageActive = LocalLrcPageActive.current
     var works by remember { mutableStateOf<List<Work>>(emptyList()) }
+    var collections by remember { mutableStateOf<List<WorkCollection>>(emptyList()) }
     var activeWorkId by remember { mutableStateOf<String?>(null) }
     var serviceRunning by remember { mutableStateOf(OverlayService.isRunning) }
     var currentTrackTitle by remember { mutableStateOf<String?>(null) }
@@ -86,14 +93,39 @@ fun WorksScreen(onBack: () -> Unit) {
     var pendingImportCoverId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteWorkId by rememberSaveable { mutableStateOf<String?>(null) }
     var manualBindWorkId by rememberSaveable { mutableStateOf<String?>(null) }
+    val storedPreferences = remember {
+        WorkLibraryStore.worksUiPreferences(context)
+    }
+    var sortMode by rememberSaveable { mutableStateOf(WorksSortMode.fromKey(storedPreferences.sortMode)) }
+    var viewMode by rememberSaveable { mutableStateOf(WorksViewMode.fromKey(storedPreferences.viewMode)) }
+    var selectedCollectionId by rememberSaveable {
+        mutableStateOf(storedPreferences.selectedCollectionId)
+    }
 
-    fun sortedWorks(context: Context): List<Work> =
-        WorkLibraryStore.loadAll(context).sortedBy { it.name.lowercase(Locale.ROOT) }
+    fun savePreferences() {
+        WorkLibraryStore.saveWorksUiPreferences(
+            context,
+            WorksUiPreferences(
+                sortMode = sortMode.key,
+                viewMode = viewMode.key,
+                selectedCollectionId = selectedCollectionId,
+            ),
+        )
+    }
 
     fun reloadWorks() {
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) { sortedWorks(context) }
-            works = loaded
+            val loaded = withContext(Dispatchers.IO) {
+                WorkLibraryStore.loadAll(context) to WorkCollectionStore.loadAll(context)
+            }
+            works = loaded.first
+            collections = loaded.second
+            if (selectedCollectionId != null &&
+                selectedCollectionId != UNCATEGORIZED_COLLECTION_KEY &&
+                collections.none { it.id == selectedCollectionId }
+            ) {
+                selectedCollectionId = null
+            }
             activeWorkId = WorkLibraryStore.activeWorkId(context)
             serviceRunning = OverlayService.isRunning
         }
@@ -116,8 +148,17 @@ fun WorksScreen(onBack: () -> Unit) {
     LaunchedEffect(pageActive) {
         if (!pageActive) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val loaded = withContext(Dispatchers.IO) { sortedWorks(context) }
-            works = loaded
+            val loaded = withContext(Dispatchers.IO) {
+                WorkLibraryStore.loadAll(context) to WorkCollectionStore.loadAll(context)
+            }
+            works = loaded.first
+            collections = loaded.second
+            if (selectedCollectionId != null &&
+                selectedCollectionId != UNCATEGORIZED_COLLECTION_KEY &&
+                collections.none { it.id == selectedCollectionId }
+            ) {
+                selectedCollectionId = null
+            }
             activeWorkId = WorkLibraryStore.activeWorkId(context)
             while (isActive) {
                 val probe = runCatching { withContext(Dispatchers.IO) { readMediaSessionProbe(context) } }.getOrNull()
@@ -131,6 +172,7 @@ fun WorksScreen(onBack: () -> Unit) {
     val followWork: (String) -> Unit = { workId ->
         try {
             WorkLibraryStore.setActiveWorkId(context, workId)
+            WorkLibraryStore.recordListened(context, workId)
             activeWorkId = workId
             if (OverlayService.isRunning) {
                 // The user already chose to show the overlay: reload it with this work.
@@ -284,13 +326,17 @@ fun WorksScreen(onBack: () -> Unit) {
         }
     }
 
-    WorksBookshelf(
+    WorksLibrary(
         works = works,
+        collections = collections,
         activeWorkId = activeWorkId,
         serviceRunning = serviceRunning,
         currentTitle = currentTrackTitle,
         busy = busy,
         notice = notice,
+        sortMode = sortMode,
+        viewMode = viewMode,
+        selectedCollectionId = selectedCollectionId,
         onBack = onBack,
         onAdd = { folderPicker.launch(null) },
         onFollow = { work -> followWork(work.id) },
@@ -301,6 +347,154 @@ fun WorksScreen(onBack: () -> Unit) {
         onManualMatch = { work -> if (currentTrackTitle != null) manualBindWorkId = work.id },
         onClearManualBinding = clearManualBinding,
         onWorkChanged = { updated -> works = works.map { if (it.id == updated.id) updated else it } },
+        onSortModeChange = {
+            sortMode = it
+            savePreferences()
+        },
+        onViewModeChange = {
+            viewMode = it
+            savePreferences()
+        },
+        onCollectionSelected = {
+            selectedCollectionId = it
+            savePreferences()
+        },
+        onCreateCollection = { rawName ->
+            scope.launch {
+                busy = true
+                try {
+                    val created = withContext(Dispatchers.IO) { WorkCollectionStore.create(context, rawName) }
+                    reloadWorks()
+                    showNotice("已新建收藏夹「${created.name}」。")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice(e.message ?: "新建收藏夹失败")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onCreateCollectionForWork = { workId, rawName ->
+            scope.launch {
+                busy = true
+                try {
+                    val created = withContext(Dispatchers.IO) {
+                        val collection = WorkCollectionStore.create(context, rawName)
+                        WorkCollectionStore.setMemberships(context, workId, setOf(collection.id))
+                        collection
+                    }
+                    reloadWorks()
+                    showNotice("已收藏到新收藏夹「${created.name}」。")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice(e.message ?: "新建收藏夹失败")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onRenameCollection = { id, rawName ->
+            scope.launch {
+                busy = true
+                try {
+                    val renamed = withContext(Dispatchers.IO) { WorkCollectionStore.rename(context, id, rawName) }
+                    reloadWorks()
+                    showNotice("收藏夹已改名为「${renamed.name}」。")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice(e.message ?: "重命名收藏夹失败")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onDeleteCollection = { id ->
+            scope.launch {
+                busy = true
+                try {
+                    withContext(Dispatchers.IO) { WorkCollectionStore.delete(context, id) }
+                    if (selectedCollectionId == id) selectedCollectionId = null
+                    reloadWorks()
+                    savePreferences()
+                    showNotice("收藏夹已删除；作品和图片都还在。")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice("删除收藏夹失败：${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onSetWorkCollections = { workId, ids ->
+            scope.launch {
+                busy = true
+                try {
+                    withContext(Dispatchers.IO) { WorkCollectionStore.setMemberships(context, workId, ids) }
+                    reloadWorks()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice("保存收藏夹失败：${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onTogglePinned = { work ->
+            scope.launch {
+                busy = true
+                try {
+                    val updated = withContext(Dispatchers.IO) { WorkLibraryStore.togglePinned(context, work.id) }
+                    reloadWorks()
+                    if (updated != null) {
+                        showNotice(if (updated.pinnedAtMs > 0L) "已置顶「${updated.name.take(20)}」。" else "已取消置顶。")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice("置顶失败：${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onAddWorksToCollection = { ids, collectionId ->
+            scope.launch {
+                busy = true
+                try {
+                    withContext(Dispatchers.IO) { WorkCollectionStore.addWorks(context, collectionId, ids) }
+                    reloadWorks()
+                    val name = collections.firstOrNull { it.id == collectionId }?.name
+                    showNotice(if (name != null) "已将 ${ids.size} 部作品加入「$name」。" else "已加入收藏夹。")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice("加入收藏夹失败：${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    busy = false
+                }
+            }
+        },
+        onRemoveWorksFromCollection = { ids, collectionId ->
+            scope.launch {
+                busy = true
+                try {
+                    withContext(Dispatchers.IO) { WorkCollectionStore.removeWorks(context, collectionId, ids) }
+                    reloadWorks()
+                    showNotice("已将 ${ids.size} 部作品移出这个收藏夹。")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showNotice("移出收藏夹失败：${e.message ?: e.javaClass.simpleName}")
+                } finally {
+                    busy = false
+                }
+            }
+        },
     )
     val renameWork = works.firstOrNull { it.id == renameWorkId }
     if (renameWork != null) {
