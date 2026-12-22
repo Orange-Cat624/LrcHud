@@ -226,7 +226,8 @@ internal fun WorksLibrary(
                     works = recents,
                     activeWorkId = activeWorkId,
                     busy = busy,
-                    onOpen = { work -> if (work.id != activeWorkId) onFollow(work) },
+                    onFollow = { work -> if (work.id != activeWorkId) onFollow(work) },
+                    onStop = { work -> onStop(work) },
                 )
                 Spacer(Modifier.height(13.dp))
             } else {
@@ -709,7 +710,8 @@ private fun RecentShelf(
     works: List<Work>,
     activeWorkId: String?,
     busy: Boolean,
-    onOpen: (Work) -> Unit,
+    onFollow: (Work) -> Unit,
+    onStop: (Work) -> Unit,
 ) {
     val palette = LocalLrcHudPalette.current
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -731,7 +733,8 @@ private fun RecentShelf(
                         work = work,
                         isActive = work.id == activeWorkId,
                         busy = busy,
-                        onClick = { onOpen(work) },
+                        onFollow = { onFollow(work) },
+                        onStop = { onStop(work) },
                         modifier = Modifier.width(cardWidth),
                     )
                 }
@@ -745,28 +748,38 @@ private fun RecentCard(
     work: Work,
     isActive: Boolean,
     busy: Boolean,
-    onClick: () -> Unit,
+    onFollow: () -> Unit,
+    onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalLrcHudPalette.current
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = !busy && !isActive, role = Role.Button, onClickLabel = if (isActive) "正在跟随" else "开始跟随", onClick = onClick)
-            .semantics { contentDescription = if (isActive) "${work.name}，正在跟随" else "${work.name}，继续跟随" },
+        modifier = modifier,
     ) {
-        WorkThumbnail(
-            work = work,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.72f)
-                .then(
-                    if (isActive) Modifier.border(1.5.dp, palette.accentStrong, RoundedCornerShape(13.dp))
-                    else Modifier.border(1.dp, palette.themeBorder.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
-                ),
-            corner = 13.dp,
-            targetPx = 240,
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            WorkThumbnail(
+                work = work,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(0.72f)
+                    .then(
+                        if (isActive) Modifier.border(1.5.dp, palette.accentStrong, RoundedCornerShape(13.dp))
+                        else Modifier.border(1.dp, palette.themeBorder.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
+                    ),
+                corner = 13.dp,
+                targetPx = 240,
+            )
+            // The title area is not an implicit follow action. Only this explicit
+            // control (or the corresponding row/grid button) starts or stops follow.
+            FollowPlayButton(
+                contentDescription = if (isActive) "停止跟随${work.name}" else "开始跟随${work.name}",
+                enabled = !busy,
+                onClick = { if (isActive) onStop() else onFollow() },
+                active = isActive,
+                diameter = 26.dp,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
+            )
+        }
         Spacer(Modifier.height(5.dp))
         Text(
             text = work.name,
@@ -944,10 +957,10 @@ private fun WorkListRow(
             .border(if (selected || isActive) 1.3.dp else 1.dp, borderColor, shape)
             .combinedClickable(
                 enabled = !busy,
-                role = Role.Button,
-                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "当前正在跟随" else "开始跟随",
+                role = if (selectionMode) Role.Button else null,
+                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else null,
                 onLongClickLabel = "管理作品",
-                onClick = onClick,
+                onClick = { if (selectionMode) onClick() },
                 onLongClick = onLongClick,
             )
             .padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
@@ -1077,10 +1090,10 @@ private fun WorkGridCard(
             .border(if (selected || isActive) 1.3.dp else 1.dp, borderColor, shape)
             .combinedClickable(
                 enabled = !busy,
-                role = Role.Button,
-                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "当前正在跟随" else "开始跟随",
+                role = if (selectionMode) Role.Button else null,
+                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else null,
                 onLongClickLabel = "管理作品",
-                onClick = onClick,
+                onClick = { if (selectionMode) onClick() },
                 onLongClick = onLongClick,
             ),
     ) {
