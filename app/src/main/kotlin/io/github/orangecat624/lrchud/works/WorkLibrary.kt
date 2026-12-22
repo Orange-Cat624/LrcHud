@@ -188,7 +188,10 @@ object WorkLibraryStore {
     }
 
     fun clearActiveWork(context: Context) {
-        setActiveWorkId(context, null)
+        // Ending a follow can happen in onDestroy/onTaskRemoved, right before
+        // Android reclaims the process. Commit synchronously so a queued
+        // SharedPreferences write cannot be lost with that process.
+        preferences(context).edit().remove(KEY_ACTIVE_WORK_ID).commit()
     }
 
     fun activeWork(context: Context): Work? {

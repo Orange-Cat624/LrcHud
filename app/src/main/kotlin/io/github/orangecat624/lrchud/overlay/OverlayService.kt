@@ -37,6 +37,7 @@ import io.github.orangecat624.lrchud.media.DlsiteSessionTracker
 import io.github.orangecat624.lrchud.sync.LrcSynchronizer
 import io.github.orangecat624.lrchud.sync.PlaybackPositionCalculator
 import io.github.orangecat624.lrchud.works.Work
+import io.github.orangecat624.lrchud.works.ActiveFollowSession
 import io.github.orangecat624.lrchud.works.WorkLibraryStore
 import io.github.orangecat624.lrchud.works.WorkSubtitleMatcher
 import java.util.concurrent.ConcurrentHashMap
@@ -326,6 +327,15 @@ class OverlayService : Service() {
             promotedToForeground = false
         }
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Swiping the task out of Recents is a complete exit even if the
+        // process survives long enough to deliver this callback. Stop the
+        // START_STICKY service as part of ending the active follow, rather
+        // than letting it revive itself with the old target.
+        ActiveFollowSession.clear(this)
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
