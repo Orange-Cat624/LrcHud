@@ -753,33 +753,33 @@ private fun RecentCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalLrcHudPalette.current
+    val shape = RoundedCornerShape(13.dp)
     Column(
         modifier = modifier,
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            WorkThumbnail(
-                work = work,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.72f)
-                    .then(
-                        if (isActive) Modifier.border(1.5.dp, palette.accentStrong, RoundedCornerShape(13.dp))
-                        else Modifier.border(1.dp, palette.themeBorder.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
-                    ),
-                corner = 13.dp,
-                targetPx = 240,
-            )
-            // The title area is not an implicit follow action. Only this explicit
-            // control (or the corresponding row/grid button) starts or stops follow.
-            FollowPlayButton(
-                contentDescription = if (isActive) "停止跟随${work.name}" else "开始跟随${work.name}",
-                enabled = !busy,
-                onClick = { if (isActive) onStop() else onFollow() },
-                active = isActive,
-                diameter = 26.dp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
-            )
-        }
+        // Recent shelf is a quick-entry strip: its cover is the control. One tap
+        // starts following, the next stops it; no disc or text is drawn on the art.
+        WorkThumbnail(
+            work = work,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.72f)
+                .clip(shape)
+                .clickable(
+                    enabled = !busy,
+                    role = Role.Button,
+                    onClickLabel = if (isActive) "停止跟随" else "开始跟随",
+                    onClick = { if (isActive) onStop() else onFollow() },
+                )
+                .semantics(mergeDescendants = true) { contentDescription = if (isActive) "${work.name}，正在跟随，再点停止" else "${work.name}，点封面开始跟随" }
+                .border(
+                    if (isActive) 1.5.dp else 1.dp,
+                    if (isActive) palette.accentStrong else palette.themeBorder.copy(alpha = 0.55f),
+                    shape,
+                ),
+            corner = 13.dp,
+            targetPx = 240,
+        )
         Spacer(Modifier.height(5.dp))
         Text(
             text = work.name,
