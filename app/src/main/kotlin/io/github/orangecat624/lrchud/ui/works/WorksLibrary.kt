@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -402,6 +403,7 @@ internal fun WorksLibrary(
                                     if (selectionMode) toggleSelected(work.id)
                                     else if (work.id != activeWorkId) onFollow(work)
                                 },
+                                onStop = { onStop(work) },
                                 onLongClick = { if (!selectionMode) enterSelection(work.id) },
                                 onCoverClick = {
                                     if (selectionMode) toggleSelected(work.id) else previewWorkId = work.id
@@ -418,7 +420,6 @@ internal fun WorksLibrary(
                                 row.forEach { work ->
                                     WorkGridCard(
                                         work = work,
-                                        collectionNames = workCollectionNames(work, collections),
                                         isActive = work.id == activeWorkId,
                                         busy = busy,
                                         selectionMode = selectionMode,
@@ -427,6 +428,7 @@ internal fun WorksLibrary(
                                             if (selectionMode) toggleSelected(work.id)
                                             else if (work.id != activeWorkId) onFollow(work)
                                         },
+                                        onStop = { onStop(work) },
                                         onLongClick = { if (!selectionMode) enterSelection(work.id) },
                                         onCoverClick = {
                                             if (selectionMode) toggleSelected(work.id) else previewWorkId = work.id
@@ -834,6 +836,7 @@ private fun FollowPlayButton(
     contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    active: Boolean = false,
     modifier: Modifier = Modifier,
     diameter: Dp = 38.dp,
 ) {
@@ -872,15 +875,27 @@ private fun FollowPlayButton(
             style = Stroke(width = 0.8.dp.toPx()),
         )
         val inkColor = if (enabled) ink else ink.copy(alpha = 0.52f)
-        val mark = Path().apply {
-            // Slightly right-shifted optical center.
-            moveTo(size.width * 0.385f, size.height * 0.315f)
-            lineTo(size.width * 0.695f, size.height * 0.500f)
-            lineTo(size.width * 0.385f, size.height * 0.685f)
-            close()
+        if (active) {
+            // The same button now becomes the way out: a compact rounded stop
+            // mark centred on the same enamel disc, so a second tap ends follow.
+            val inset = size.width * 0.345f
+            drawRoundRect(
+                color = inkColor,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                cornerRadius = CornerRadius(size.width * 0.055f),
+            )
+        } else {
+            val mark = Path().apply {
+                // Slightly right-shifted optical center.
+                moveTo(size.width * 0.385f, size.height * 0.315f)
+                lineTo(size.width * 0.695f, size.height * 0.500f)
+                lineTo(size.width * 0.385f, size.height * 0.685f)
+                close()
+            }
+            drawPath(mark, inkColor)
+            drawPath(mark, inkColor, style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
-        drawPath(mark, inkColor)
-        drawPath(mark, inkColor, style = Stroke(width = 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
@@ -894,6 +909,7 @@ private fun WorkListRow(
     selectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
+    onStop: () -> Unit,
     onLongClick: () -> Unit,
     onCoverClick: () -> Unit,
     onMore: () -> Unit,
@@ -929,7 +945,7 @@ private fun WorkListRow(
             .combinedClickable(
                 enabled = !busy,
                 role = Role.Button,
-                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "正在跟随" else "开始跟随",
+                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "当前正在跟随" else "开始跟随",
                 onLongClickLabel = "管理作品",
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -998,33 +1014,12 @@ private fun WorkListRow(
                     .border(1.3.dp, if (selected) palette.accentStrong else palette.muted.copy(alpha = 0.7f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) { if (selected) Text("✓", color = palette.buttonContent, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-        } else if (isActive) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = palette.accentStrong.copy(alpha = 0.18f),
-                contentColor = palette.accentStrong,
-            ) {
-                Text(
-                    "跟随中",
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = !busy, role = Role.Button, onClick = onMore)
-                    .semantics { contentDescription = "管理${work.name}" },
-                contentAlignment = Alignment.Center,
-            ) { Text("⋯", color = palette.muted, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
         } else {
             FollowPlayButton(
-                contentDescription = "开始跟随${work.name}",
+                contentDescription = if (isActive) "停止跟随${work.name}" else "开始跟随${work.name}",
                 enabled = !busy,
-                onClick = onClick,
+                onClick = { if (isActive) onStop() else onClick() },
+                active = isActive,
             )
             Box(
                 modifier = Modifier
@@ -1042,12 +1037,12 @@ private fun WorkListRow(
 @Composable
 private fun WorkGridCard(
     work: Work,
-    collectionNames: List<String>,
     isActive: Boolean,
     busy: Boolean,
     selectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
+    onStop: () -> Unit,
     onLongClick: () -> Unit,
     onCoverClick: () -> Unit,
     onMore: () -> Unit,
@@ -1083,7 +1078,7 @@ private fun WorkGridCard(
             .combinedClickable(
                 enabled = !busy,
                 role = Role.Button,
-                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "正在跟随" else "开始跟随",
+                onClickLabel = if (selectionMode) (if (selected) "取消选择" else "选择") else if (isActive) "当前正在跟随" else "开始跟随",
                 onLongClickLabel = "管理作品",
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -1100,14 +1095,6 @@ private fun WorkGridCard(
                         .semantics { contentDescription = "${work.name} 封面与图库" },
                     corner = 15.dp,
                 )
-                if (isActive && !selectionMode) {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
-                        shape = RoundedCornerShape(50),
-                        color = palette.accentStrong,
-                        contentColor = palette.buttonContent,
-                    ) { Text("跟随中", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold) }
-                }
                 if (work.pinnedAtMs > 0L && !selectionMode) {
                     Surface(
                         modifier = Modifier.align(Alignment.TopEnd).padding(7.dp),
@@ -1116,24 +1103,6 @@ private fun WorkGridCard(
                         contentColor = palette.accentStrong,
                         border = BorderStroke(1.dp, palette.accentStrong.copy(alpha = 0.30f)),
                     ) { Text("置顶", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 8.5.sp, fontWeight = FontWeight.Bold) }
-                }
-                if (collectionNames.isNotEmpty() && !selectionMode) {
-                    val badgeText = if (collectionNames.size > 1) "${collectionNames.first()}  +${collectionNames.size - 1}" else collectionNames.first()
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(7.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(palette.navBackground.copy(alpha = 0.90f))
-                            .border(1.dp, palette.accentStrong.copy(alpha = 0.32f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 4.dp)
-                            .semantics { contentDescription = "已加入收藏夹${collectionNames.joinToString("、")}" },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(5.dp).clip(CircleShape).background(palette.accentStrong))
-                        Spacer(Modifier.width(5.dp))
-                        Text(badgeText, color = palette.accentStrong, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
                 }
                 if (selectionMode) {
                     Box(
@@ -1147,11 +1116,11 @@ private fun WorkGridCard(
             Spacer(Modifier.height(7.dp))
             Text(
                 text = work.name,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 35.dp).padding(horizontal = 3.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 35.dp).padding(horizontal = 1.dp),
                 color = palette.headline,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 lineHeight = 17.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -1172,34 +1141,38 @@ private fun WorkGridCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
+                        .height(36.dp)
                         .clip(RoundedCornerShape(13.dp))
-                        .background(if (isActive) palette.accentStrong.copy(alpha = 0.16f) else palette.navBackground.copy(alpha = if (palette.isDark) 0.54f else 0.72f))
-                        .border(1.dp, palette.accentStrong.copy(alpha = if (isActive) 0.46f else 0.20f), RoundedCornerShape(13.dp))
-                        .padding(start = 6.dp, end = 2.dp),
+                        .background(if (isActive) palette.accentStrong.copy(alpha = 0.20f) else palette.navBackground.copy(alpha = if (palette.isDark) 0.54f else 0.72f))
+                        .border(1.dp, palette.accentStrong.copy(alpha = if (isActive) 0.58f else 0.20f), RoundedCornerShape(13.dp))
+                        .clickable(enabled = !busy, role = Role.Button, onClickLabel = if (isActive) "停止跟随" else "开始跟随") {
+                            if (isActive) onStop() else onClick()
+                        }
+                        .padding(start = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (isActive) {
-                        Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(palette.accentStrong), contentAlignment = Alignment.Center) {
-                            Text("✓", color = palette.buttonContent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text("跟随中", modifier = Modifier.weight(1f), color = palette.accentStrong, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    } else {
-                        FollowPlayButton(
-                            contentDescription = "开始跟随${work.name}",
-                            enabled = !busy,
-                            onClick = onClick,
-                            diameter = 25.dp,
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text("跟随", modifier = Modifier.weight(1f), color = palette.accentStrong, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    FollowPlayButton(
+                        contentDescription = if (isActive) "停止跟随${work.name}" else "开始跟随${work.name}",
+                        enabled = !busy,
+                        onClick = { if (isActive) onStop() else onClick() },
+                        active = isActive,
+                        diameter = 24.dp,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        if (isActive) "停止" else "跟随",
+                        modifier = Modifier.weight(1f),
+                        color = palette.accentStrong,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                     Box(
-                        modifier = Modifier.size(32.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onMore)
+                        modifier = Modifier.size(30.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onMore)
                             .semantics { contentDescription = "管理${work.name}" },
                         contentAlignment = Alignment.Center,
-                    ) { Text("⋯", color = palette.accentStrong.copy(alpha = 0.82f), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text("⋯", color = palette.accentStrong.copy(alpha = 0.82f), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 }
             }
         }
@@ -1537,18 +1510,26 @@ private fun CollectionChoiceRow(
             if (selected) Text("✓", color = palette.accentStrong, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text(label, modifier = Modifier.weight(1f).padding(start = 4.dp, top = 10.dp, bottom = 10.dp), color = if (selected) palette.headline else palette.text, fontFamily = if (selected) FontFamily.Serif else FontFamily.Default, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(count.toString(), modifier = Modifier.padding(end = 4.dp), color = palette.muted, fontSize = 12.sp)
+        Text(count.toString(), modifier = Modifier.padding(end = 10.dp), color = palette.muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         if (onAdd != null) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.accentStrong.copy(alpha = 0.11f))
-                    .border(1.dp, palette.accentStrong.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                    .clip(CircleShape)
                     .clickable(enabled = enabled, role = Role.Button, onClick = onAdd)
                     .semantics { contentDescription = "向收藏夹${label}添加作品" },
                 contentAlignment = Alignment.Center,
-            ) { Text("＋", color = palette.accentStrong, fontSize = 21.sp, fontWeight = FontWeight.Medium) }
+            ) {
+                // Generous 44 dp touch target around a quieter 34 dp visual mark.
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(palette.accentStrong.copy(alpha = 0.115f))
+                        .border(1.dp, palette.accentStrong.copy(alpha = 0.30f), RoundedCornerShape(11.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Text("＋", color = palette.accentStrong, fontSize = 19.sp, fontWeight = FontWeight.Medium) }
+            }
         }
         if (onEdit != null) {
             Box(
